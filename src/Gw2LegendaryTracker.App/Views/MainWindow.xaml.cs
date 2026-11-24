@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Navigation;
 using Microsoft.Win32;
 using Gw2LegendaryTracker.App.ViewModels;
+using Gw2LegendaryTracker.Core.Settings;
 using Gw2LegendaryTracker.Infrastructure.Persistence;
 
 namespace Gw2LegendaryTracker.App.Views;
@@ -181,6 +182,40 @@ public partial class MainWindow : Window
         }
 
         await ImportPlanTextAsync(read.Text);
+    }
+
+    /// <summary>Records a key combination for "markeer hier". Modifier keys alone wait for the real key; Tab leaves the field.</summary>
+    private void OnMarkHotkeyKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.Tab or Key.Escape)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            return;
+        }
+
+        var modifiers = HotkeyModifiers.None;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            modifiers |= HotkeyModifiers.Control;
+        }
+
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+        {
+            modifiers |= HotkeyModifiers.Alt;
+        }
+
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            modifiers |= HotkeyModifiers.Shift;
+        }
+
+        ViewModel.SetMarkHotkey(new HotkeyGesture(modifiers, KeyInterop.VirtualKeyFromKey(key)));
     }
 
     private async void OnImportPackClick(object sender, RoutedEventArgs e)

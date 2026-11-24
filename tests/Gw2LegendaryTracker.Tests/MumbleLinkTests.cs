@@ -82,3 +82,25 @@ public sealed class MumbleLinkTests
         Assert.False(OverlayModes.IsMasteries(OverlayModes.Collections));
     }
 }
+
+public sealed class MarkHotkeyTests
+{
+    [Fact]
+    public void The_default_is_ctrl_alt_k_next_to_the_overlay_hotkey() =>
+        Assert.Equal(new HotkeyGesture(HotkeyModifiers.Control | HotkeyModifiers.Alt, 0x4B), new OverlaySettings().MarkHotkey);
+
+    [Fact]
+    public void A_combination_without_modifier_or_equal_to_the_overlay_hotkey_is_refused()
+    {
+        var settings = new OverlaySettings();
+
+        Assert.Null(settings.CheckMarkHotkey(new HotkeyGesture(HotkeyModifiers.Control | HotkeyModifiers.Shift, 0x4D)));
+        Assert.NotNull(settings.CheckMarkHotkey(new HotkeyGesture(HotkeyModifiers.None, 0x4D)));
+        Assert.NotNull(settings.CheckMarkHotkey(null));
+        Assert.Contains("overlay", settings.CheckMarkHotkey(HotkeyGesture.Default)!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_stored_mark_hotkey_equal_to_the_overlay_hotkey_falls_back_to_the_default() =>
+        Assert.Equal(HotkeyGesture.MarkDefault, new OverlaySettings { MarkHotkey = HotkeyGesture.Default }.Normalize().MarkHotkey);
+}

@@ -41,6 +41,11 @@ public sealed record CollectionStepRow(CollectionStepView View, bool HasOwnMark)
 
     public string SourceText => CollectionPresenter.SourceText(View.Location.Source);
 
+    /// <summary>"Where" with how sure it is; an own mark or a pack marker already says where it comes from.</summary>
+    public string WhereWithSource => View.Location.Source is LocationSource.OwnMark or LocationSource.MarkerPack
+        ? WhereText
+        : $"{WhereText} · {SourceText}";
+
     public string? Hint => View.Step.Hint;
 
     public bool HasHint => !string.IsNullOrEmpty(View.Step.Hint);
@@ -151,8 +156,9 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         CopyWaypointCommand = new RelayCommand<string>(waypoint => Copy(waypoint, inOverlay: false));
         OverlayCopyWaypointCommand = new RelayCommand<string>(waypoint => Copy(waypoint, inOverlay: true));
         OpenWikiCommand = new RelayCommand<string>(Services.LinkOpener.Open);
-        RemoveMarkCommand = new RelayCommand<CollectionStepRow>(row => _ = RemoveMarkAsync(row));
+        RemoveMarkCommand = new RelayCommand<CollectionStepRow>(row => _ = RemoveMarkAsync(row, inOverlay: false));
         MarkStepHereCommand = new RelayCommand<CollectionStepRow>(row => _ = MarkHereAsync(row));
+        ClearNextMarkCommand = new RelayCommand(() => _ = RemoveMarkAsync(Next, inOverlay: true));
         RemovePackCommand = new RelayCommand<MarkerPackRow>(pack => _ = RemovePackAsync(pack));
         RefreshProgressCommand = new RelayCommand(() => SyncRequested?.Invoke(this, EventArgs.Empty));
         DismissMessageCommand = new RelayCommand(() => Message = null);
@@ -179,6 +185,9 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     public ICommand RemoveMarkCommand { get; }
 
     public ICommand MarkStepHereCommand { get; }
+
+    /// <summary>The overlay's undo for a mark set by mistake on the next step.</summary>
+    public ICommand ClearNextMarkCommand { get; }
 
     public ICommand RemovePackCommand { get; }
 
@@ -240,7 +249,12 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
 
     public double Progress => _view?.Progress ?? 0;
 
-    public string ProgressText => _view?.ProgressText ?? string.Empty;
+    public string ProgressText => _view switch
+    {
+        null => string.Empty,
+        { KnowsProgress: false } view => string.Create(CultureInfo.CurrentCulture, $"Voortgang nog onbekend · {view.TotalCount} stappen"),
+        var view => view.ProgressText,
+    };
 
     public IReadOnlyList<CollectionPartRow> Parts
     {
@@ -476,6 +490,13 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         {
             // Offline: the stored collections and maps stay in use.
             _log.Warning($"Collecties ophalen mislukt: {ex.Message}");
+            return;
+        }
+
+        // At the very first start the sync runs before the collections are known and skips them; ask again now.
+        if (_progress.Status.State == CollectionSyncState.Never && _catalog.Collections.Count > 0)
+        {
+            SyncRequested?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -678,9 +699,9 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task RemoveMarkAsync(CollectionStepRow? row)
+    private async Task RemoveMarkAsync(CollectionStepRow? row, bool inOverlay = false)
     {
-        if (row is null)
+        if (row is not { HasOwnMark: true })
         {
             return;
         }
@@ -688,7 +709,11 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         try
         {
             await _marks.RemoveOwnMarkAsync(row.View.Step.AchievementId, row.View.Step.Bit.Index);
-            Report(false, $"De eigen markering van \"{row.Name}\" is verwijderd.");
+            Report(false, $"De eigen markering van \"{row.Name}\" is verwijderd; de plek komt weer van de wiki of een marker pack.");
+            if (inOverlay)
+            {
+                ShowOverlayNotice($"Markering van {row.Name} gewist");
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or DbException)
         {

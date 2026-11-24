@@ -47,8 +47,19 @@ public sealed record OverlaySettings
         AutoHideSeconds = AutoHideSeconds is > 0 ? AutoHideSeconds : null,
         ToggleHotkey = ToggleHotkey is { IsValid: true } ? ToggleHotkey : HotkeyGesture.Default,
         Mode = OverlayModes.IsKnown(Mode) ? Mode : null,
-        MarkHotkey = MarkHotkey is { IsValid: true } ? MarkHotkey : HotkeyGesture.MarkDefault,
+        MarkHotkey = CheckMarkHotkey(MarkHotkey) is null ? MarkHotkey : HotkeyGesture.MarkDefault,
     };
+
+    /// <summary>Why a combination cannot be the "markeer hier" hotkey, or <c>null</c> when it can.</summary>
+    public string? CheckMarkHotkey(HotkeyGesture? candidate)
+    {
+        if (candidate is not { IsValid: true })
+        {
+            return "Kies een combinatie met Ctrl, Alt of Shift en een gewone toets.";
+        }
+
+        return candidate == ToggleHotkey ? "Deze combinatie is al de sneltoets die de overlay toont en verbergt." : null;
+    }
 }
 
 public sealed record OverlayBounds(double Left, double Top, double Width, double Height);

@@ -268,6 +268,7 @@ public partial class App : Application
         _markHotkey = new HotkeyService(HotkeyService.MarkId);
         _markHotkey.Pressed += (_, _) => _viewModel.MarkHereCommand.Execute(null);
         _viewModel.MarkHotkeyError = _markHotkey.TryRegister(_state.Settings.Overlay.MarkHotkey);
+        _viewModel.MarkHotkeyChanged += (_, gesture) => _viewModel.MarkHotkeyError = _markHotkey.TryRegister(gesture);
 
         mainWindow.Show();
         if (_state.Settings.Overlay.ShowOnStartup)

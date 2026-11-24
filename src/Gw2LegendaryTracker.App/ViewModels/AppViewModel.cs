@@ -137,6 +137,23 @@ public sealed class AppViewModel : ObservableObject, IDisposable
 
     public bool HasMarkHotkeyError => _markHotkeyError is not null;
 
+    /// <summary>The app registers the "markeer hier" hotkey again after it was changed.</summary>
+    public event EventHandler<HotkeyGesture>? MarkHotkeyChanged;
+
+    /// <summary>Takes a new "markeer hier" combination: checked, stored, and registered again by the app.</summary>
+    public void SetMarkHotkey(HotkeyGesture gesture)
+    {
+        if (Overlay.CheckMarkHotkey(gesture) is { } problem)
+        {
+            MarkHotkeyError = problem;
+            return;
+        }
+
+        MarkHotkeyError = null;
+        Persist(s => s with { Overlay = s.Overlay with { MarkHotkey = gesture } });
+        MarkHotkeyChanged?.Invoke(this, gesture);
+    }
+
     /// <summary>From the overlay: open the main window on the Masteries tab, where a plan is imported.</summary>
     public ICommand ShowMasteriesInMainWindowCommand { get; }
 

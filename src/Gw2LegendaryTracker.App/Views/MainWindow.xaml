@@ -910,9 +910,7 @@
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </Grid>
-                                <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap">
-                                    <Run Text="{Binding WhereText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SourceText, Mode=OneWay}" />
-                                </TextBlock>
+                                <TextBlock Text="{Binding WhereWithSource}" Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding HasHint, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                 <WrapPanel Margin="0,4,0,0">
@@ -952,7 +950,8 @@
                                     <TextBlock Style="{StaticResource MutedText}" Text="De collecties worden opgehaald…"
                                                Visibility="{Binding HasNoGroups, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                     <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup, Mode=TwoWay}" MaxHeight="220"
-                                             ItemContainerStyle="{StaticResource PlainListBoxItem}" AutomationProperties.Name="Collecties">
+                                             Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextBrush}"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Collecties">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Margin="0,2">
@@ -996,8 +995,23 @@
                                             <Run Text="{Binding DataContext.MarkHotkeyText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold" />
                                             <Run Text="bewaar je in het spel je plek bij die stap; die gaat dan voor op de wiki." />
                                         </TextBlock>
+                                        <!-- The "markeer hier" hotkey: click the field and press the combination. -->
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Sneltoets voor markeren:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBox Grid.Column="1" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                                                     Text="{Binding DataContext.MarkHotkeyText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                     PreviewKeyDown="OnMarkHotkeyKeyDown"
+                                                     ToolTip="Klik hier en druk de combinatie die je wilt, bijvoorbeeld Ctrl+Alt+K"
+                                                     AutomationProperties.Name="Sneltoets voor markeren; klik en druk een combinatie" />
+                                            <TextBlock Grid.Column="2" Text="klik en druk een combinatie" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        </Grid>
                                         <TextBlock Foreground="{StaticResource DangerBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                   Text="{Binding DataContext.MarkHotkeyError, StringFormat=De sneltoets voor markeren werkt niet: {0}, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   Text="{Binding DataContext.MarkHotkeyError, StringFormat=De sneltoets voor markeren werkt niet: {0} Kies een andere combinatie., RelativeSource={RelativeSource AncestorType=Window}}"
                                                    Visibility="{Binding DataContext.HasMarkHotkeyError, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                     </StackPanel>
                                 </Border>

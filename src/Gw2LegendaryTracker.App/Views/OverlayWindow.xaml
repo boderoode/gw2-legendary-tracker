@@ -774,10 +774,23 @@
                                             <Button Content="&#xE774;" Style="{StaticResource IconButton}" ToolTip="Wiki"
                                                     AutomationProperties.Name="{Binding WikiButtonName}" CommandParameter="{Binding WikiUrl}"
                                                     Command="{Binding DataContext.Collections.OpenWikiCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                            <!-- Mark, or undo a mark set by mistake: the same place, so the undo is where the slip happened. -->
                                             <Button Content="&#xE7B7;" Style="{StaticResource IconButton}"
                                                     ToolTip="{Binding DataContext.MarkHotkeyText, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=Markeer hier: bewaar je plek bij deze stap ({0})}"
                                                     AutomationProperties.Name="Markeer hier"
-                                                    Command="{Binding DataContext.MarkHereCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                    Command="{Binding DataContext.MarkHereCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <Button.Visibility>
+                                                    <Binding Path="HasOwnMark" Converter="{x:Static local:InverseVisibilityConverter.Instance}" />
+                                                </Button.Visibility>
+                                            </Button>
+                                            <Button Content="&#xE7A7;" Style="{StaticResource IconButton}"
+                                                    ToolTip="Markering wissen: de plek komt weer van de wiki of een marker pack"
+                                                    AutomationProperties.Name="Markering wissen"
+                                                    Command="{Binding DataContext.Collections.ClearNextMarkCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <Button.Visibility>
+                                                    <Binding Path="HasOwnMark" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                                </Button.Visibility>
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
 
