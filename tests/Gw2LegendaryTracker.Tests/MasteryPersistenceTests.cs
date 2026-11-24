@@ -328,7 +328,7 @@ public sealed class MasteryExportTests : IDisposable
     private static MasteryPlanBackup Backup() => new(MasteryTestData.Plan(), new Dictionary<string, bool> { ["s1"] = true, ["s3"] = false });
 
     [Fact]
-    public void A_version_2_export_carries_the_plan_and_its_choices()
+    public void The_export_carries_the_plan_and_its_choices()
     {
         var json = UserDataSerializer.Serialize(new AppSettings(), [], At, masteryPlan: Backup());
 
@@ -336,7 +336,7 @@ public sealed class MasteryExportTests : IDisposable
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Empty(result.Warnings);
-        Assert.Contains("\"version\": 2", json, StringComparison.Ordinal);
+        Assert.Contains($"\"version\": {UserDataSerializer.CurrentVersion}", json, StringComparison.Ordinal);
         Assert.Contains("\"format\": \"gw2-mastery-plan\"", json, StringComparison.Ordinal);
         Assert.Equal(Backup().Plan, result.MasteryPlan!.Plan);
         Assert.Equal(Backup().ManualChoices, result.MasteryPlan.ManualChoices);

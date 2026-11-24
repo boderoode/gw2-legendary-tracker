@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Gw2LegendaryTracker.Core.Acquisition;
+using Gw2LegendaryTracker.Core.Collections;
 using Gw2LegendaryTracker.Core.Crafting;
 using Gw2LegendaryTracker.Core.Goals;
 using Gw2LegendaryTracker.Core.Masteries;
@@ -14,13 +15,15 @@ namespace Gw2LegendaryTracker.Core.Export;
 /// <param name="Error">Why the file cannot be imported at all; <c>null</c> on success.</param>
 /// <param name="Acquisitions">The vendor offers in the file, or <c>null</c> when the file has none (an older export): current ones are then kept.</param>
 /// <param name="MasteryPlan">The mastery plan in the file, or <c>null</c> when it has none (or an unusable one): the current plan is then kept.</param>
+/// <param name="OwnMarks">The own marks of collection steps, or <c>null</c> when the file is older than version 3: current marks are then kept.</param>
 public sealed record ImportResult(
     AppSettings? Settings,
     IReadOnlyList<Goal> Goals,
     IReadOnlyList<string> Warnings,
     string? Error,
     IReadOnlyList<NewOffer>? Acquisitions = null,
-    MasteryPlanBackup? MasteryPlan = null)
+    MasteryPlanBackup? MasteryPlan = null,
+    IReadOnlyList<OwnMark>? OwnMarks = null)
 {
     public bool Succeeded => Error is null;
 
@@ -39,8 +42,10 @@ public static class UserDataSerializer
 {
     public const string FormatName = "gw2-legendary-tracker-export";
 
-    /// <summary>Version 2 added the mastery plan; version 1 files are still read.</summary>
-    public const int CurrentVersion = 2;
+    /// <summary>Version 2 added the mastery plan, version 3 the own marks of collection steps; older files are still read.</summary>
+    public const int CurrentVersion = 3;
+
+    public const int MaxOwnMarks = 5000;
 
     /// <summary>A real export is a few kilobytes plus a mastery plan of at most 1 MB; anything much larger is not one.</summary>
     public const int MaxBytes = 2_500_000;
@@ -60,7 +65,8 @@ public static class UserDataSerializer
         IReadOnlyList<Goal> goals,
         DateTimeOffset exportedUtc,
         IReadOnlyList<AcquisitionOffer>? acquisitions = null,
-        MasteryPlanBackup? masteryPlan = null)
+        MasteryPlanBackup? masteryPlan = null,
+        IReadOnlyList<OwnMark>? ownMarks = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(goals);
@@ -86,7 +92,10 @@ public static class UserDataSerializer
                 [.. o.Costs.Select(c => new CostDto(c.Key.Kind == MaterialKind.Currency ? CurrencyKind : ItemKind, c.Key.Id, c.Count))],
                 o.VendorName,
                 o.Location))],
-            planDto);
+            planDto,
+            // Without marks to export the field is null, so importing the file keeps the marks there are.
+            ownMarks is null ? null : [.. ownMarks.OrderBy(m => m.AchievementId).ThenBy(m => m.Bit).Select(m => new OwnMarkDto(
+                m.AchievementId, m.Bit, m.MapId, m.XMeters, m.Height, m.ZMeters, m.CreatedUtc.ToString("O", CultureInfo.InvariantCulture)))]);
         return JsonSerializer.Serialize(envelope, JsonOptions) + "\n";
     }
 
@@ -135,7 +144,49 @@ public static class UserDataSerializer
             warnings,
             null,
             CleanOffers(envelope.Acquisitions, warnings),
-            CleanMasteryPlan(envelope.MasteryPlan, masteryDefinitions, warnings));
+            CleanMasteryPlan(envelope.MasteryPlan, masteryDefinitions, warnings),
+            CleanOwnMarks(envelope.OwnMarks, warnings));
+    }
+
+    /// <summary>
+    /// Own marks: missing (an older file) keeps the current marks; a list, also an empty one, replaces them. A mark with
+    /// impossible values is skipped with a warning; of two marks for the same step the last one counts.
+    /// </summary>
+    private static List<OwnMark>? CleanOwnMarks(List<OwnMarkDto?>? dtos, List<string> warnings)
+    {
+        if (dtos is null)
+        {
+            return null;
+        }
+
+        var marks = new Dictionary<string, OwnMark>(StringComparer.Ordinal);
+        var skipped = 0;
+        foreach (var dto in dtos.Take(MaxOwnMarks))
+        {
+            if (dto is { AchievementId: > 0, Bit: >= 0, MapId: > 0 }
+                && double.IsFinite(dto.X) && double.IsFinite(dto.Height) && double.IsFinite(dto.Z))
+            {
+                var created = DateTimeOffset.TryParse(dto.CreatedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : DateTimeOffset.UnixEpoch;
+                var mark = new OwnMark(dto.AchievementId, dto.Bit, dto.MapId, dto.X, dto.Height, dto.Z, created);
+                marks[mark.Key] = mark;
+            }
+            else
+            {
+                skipped++;
+            }
+        }
+
+        if (dtos.Count > MaxOwnMarks)
+        {
+            warnings.Add($"Het bestand bevat meer dan {MaxOwnMarks.ToString(CultureInfo.InvariantCulture)} eigen markeringen; de rest is overgeslagen.");
+        }
+
+        if (skipped > 0)
+        {
+            warnings.Add($"{skipped.ToString(CultureInfo.InvariantCulture)} eigen markering(en) waren ongeldig en zijn overgeslagen.");
+        }
+
+        return [.. marks.Values];
     }
 
     /// <summary>
@@ -308,7 +359,10 @@ public static class UserDataSerializer
         AppSettings? Settings,
         List<GoalDto?>? Goals,
         List<OfferDto?>? Acquisitions = null,
-        MasteryPlanDto? MasteryPlan = null);
+        MasteryPlanDto? MasteryPlan = null,
+        List<OwnMarkDto?>? OwnMarks = null);
+
+    private sealed record OwnMarkDto(int AchievementId, int Bit, int MapId, double X, double Height, double Z, string? CreatedUtc);
 
     /// <param name="Plan">The plan in its own <c>gw2-mastery-plan</c> format, so it can also be handed to an AI as is.</param>
     private sealed record MasteryPlanDto(JsonElement? Plan, List<ManualChoiceDto?>? ManualChoices);

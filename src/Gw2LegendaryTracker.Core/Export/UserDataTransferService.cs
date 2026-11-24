@@ -1,4 +1,5 @@
 using Gw2LegendaryTracker.Core.Acquisition;
+using Gw2LegendaryTracker.Core.Collections;
 using Gw2LegendaryTracker.Core.Goals;
 using Gw2LegendaryTracker.Core.Masteries;
 using Gw2LegendaryTracker.Core.State;
@@ -15,6 +16,7 @@ public sealed class UserDataTransferService
     private readonly AcquisitionService? _acquisitions;
     private readonly MasteryPlanService? _masteryPlans;
     private readonly MasteryCatalog? _masteryCatalog;
+    private readonly MarkService? _marks;
     private readonly TimeProvider _time;
 
     public UserDataTransferService(
@@ -23,13 +25,15 @@ public sealed class UserDataTransferService
         TimeProvider? time = null,
         AcquisitionService? acquisitions = null,
         MasteryPlanService? masteryPlans = null,
-        MasteryCatalog? masteryCatalog = null)
+        MasteryCatalog? masteryCatalog = null,
+        MarkService? marks = null)
     {
         _state = state;
         _goals = goals;
         _acquisitions = acquisitions;
         _masteryPlans = masteryPlans;
         _masteryCatalog = masteryCatalog;
+        _marks = marks;
         _time = time ?? TimeProvider.System;
     }
 
@@ -38,7 +42,8 @@ public sealed class UserDataTransferService
         _goals.Goals,
         _time.GetUtcNow(),
         _acquisitions?.Offers,
-        _masteryPlans?.Plan is { } plan ? new MasteryPlanBackup(plan, _masteryPlans.Overrides) : null);
+        _masteryPlans?.Plan is { } plan ? new MasteryPlanBackup(plan, _masteryPlans.Overrides) : null,
+        _marks is null ? null : [.. _marks.OwnMarks.Values]);
 
     /// <summary>Validates a file without changing anything, with the same checks as <see cref="ImportAsync"/>.</summary>
     public ImportResult Validate(string? json) => UserDataSerializer.Parse(json, _masteryCatalog?.Definitions);
@@ -66,6 +71,13 @@ public sealed class UserDataTransferService
         {
             await _masteryPlans!.ReplaceAsync(parsed.MasteryPlan!.Plan, parsed.MasteryPlan.ManualChoices, cancellationToken).ConfigureAwait(false);
         }
+
+        var marks = parsed.OwnMarks is not null && _marks is not null;
+        if (marks)
+        {
+            await _marks!.ReplaceOwnMarksAsync(parsed.OwnMarks!, cancellationToken).ConfigureAwait(false);
+        }
+
         if (parsed.Settings is { } settings)
         {
             try
@@ -82,6 +94,7 @@ public sealed class UserDataTransferService
         var count = parsed.Goals.Count;
         var offers = parsed.Acquisitions is { Count: > 0 } && _acquisitions is not null ? $", {parsed.Acquisitions.Count} eigen herkomstgegeven(s)" : string.Empty;
         var plan = masteryPlan ? ", je masteryplan" : string.Empty;
-        return new ImportOutcome(true, $"Geïmporteerd: {count} doel(en){offers}{plan}{(parsed.Settings is null ? string.Empty : " en je instellingen")}.", parsed.Warnings);
+        var ownMarks = marks && parsed.OwnMarks!.Count > 0 ? $", {parsed.OwnMarks.Count} eigen markering(en)" : string.Empty;
+        return new ImportOutcome(true, $"Geïmporteerd: {count} doel(en){offers}{plan}{ownMarks}{(parsed.Settings is null ? string.Empty : " en je instellingen")}.", parsed.Warnings);
     }
 }

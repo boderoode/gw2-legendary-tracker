@@ -169,3 +169,70 @@ public sealed class CollectionPersistenceTests
         Assert.Equal(11, Migrations.All.Count);
     }
 }
+
+public sealed class OwnMarkExportTests
+{
+    private static readonly DateTimeOffset At = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Own_marks_travel_in_a_version_3_export()
+    {
+        OwnMark[] marks = [new(2571, 3, 26, -180.75, 18.5, 323.25, At), new(2447, 0, 50, 1, 2, 3, At.AddDays(1))];
+
+        var json = Gw2LegendaryTracker.Core.Export.UserDataSerializer.Serialize(new Gw2LegendaryTracker.Core.Settings.AppSettings(), [], At, ownMarks: marks);
+        var result = Gw2LegendaryTracker.Core.Export.UserDataSerializer.Parse(json);
+
+        Assert.Contains("\"version\": 3", json, StringComparison.Ordinal);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(marks.OrderBy(m => m.AchievementId), result.OwnMarks!);
+    }
+
+    [Fact]
+    public void An_export_without_marks_keeps_the_marks_there_are()
+    {
+        var json = Gw2LegendaryTracker.Core.Export.UserDataSerializer.Serialize(new Gw2LegendaryTracker.Core.Settings.AppSettings(), [], At);
+
+        Assert.Contains("\"ownMarks\": null", json, StringComparison.Ordinal);
+        Assert.Null(Gw2LegendaryTracker.Core.Export.UserDataSerializer.Parse(json).OwnMarks);
+    }
+
+    [Fact]
+    public void Impossible_marks_are_skipped_and_the_last_mark_of_a_step_counts()
+    {
+        var result = Gw2LegendaryTracker.Core.Export.UserDataSerializer.Parse("""
+            {"format":"gw2-legendary-tracker-export","version":3,"goals":[],"ownMarks":[
+              {"achievementId":2571,"bit":3,"mapId":26,"x":1,"height":2,"z":3,"createdUtc":"2026-11-24T12:00:00+00:00"},
+              {"achievementId":2571,"bit":3,"mapId":26,"x":9,"height":9,"z":9,"createdUtc":"niet een datum"},
+              {"achievementId":0,"bit":1,"mapId":26,"x":1,"height":2,"z":3},
+              {"achievementId":1,"bit":-1,"mapId":26,"x":1,"height":2,"z":3},
+              null
+            ]}
+            """);
+
+        Assert.True(result.Succeeded, result.Error);
+        var mark = Assert.Single(result.OwnMarks!);
+        Assert.Equal(9, mark.XMeters);
+        Assert.Equal(DateTimeOffset.UnixEpoch, mark.CreatedUtc);
+        Assert.Contains(result.Warnings, w => w.StartsWith("3 eigen markering(en) waren ongeldig", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Importing_a_file_replaces_the_own_marks()
+    {
+        using var temp = new TempDatabase();
+        await temp.Database.MigrateAsync();
+        using var marks = new MarkService(new SqliteMarkStore(temp.Database));
+        await marks.SetOwnMarkAsync(new OwnMark(1, 1, 1, 1, 1, 1, At));
+        var state = new Gw2LegendaryTracker.Core.State.AppState(new FakeSettingsStore(), new Gw2LegendaryTracker.Core.Settings.AppSettings());
+        var goals = new GoalService(new SqliteGoalStore(temp.Database));
+        var transfer = new Gw2LegendaryTracker.Core.Export.UserDataTransferService(state, goals, marks: marks);
+        var json = Gw2LegendaryTracker.Core.Export.UserDataSerializer.Serialize(new Gw2LegendaryTracker.Core.Settings.AppSettings(), [], At, ownMarks: [new OwnMark(2571, 3, 26, 5, 6, 7, At)]);
+
+        var outcome = await transfer.ImportAsync(json);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+        Assert.Contains("1 eigen markering(en)", outcome.Message, StringComparison.Ordinal);
+        Assert.Equal(["2571:3"], marks.OwnMarks.Keys);
+        Assert.Contains("\"achievementId\": 2571", transfer.Export(), StringComparison.Ordinal);
+    }
+}
