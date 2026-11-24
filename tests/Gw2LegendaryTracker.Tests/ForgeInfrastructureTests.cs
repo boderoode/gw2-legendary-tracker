@@ -360,6 +360,14 @@ public class LegendaryCatalogRefreshTests
         public Task<Core.Masteries.AccountMasteryPoints> GetAccountMasteryPointsAsync(string apiKey, CancellationToken cancellationToken = default) => throw Offline();
 
         public Task<IReadOnlyList<Core.Masteries.AchievementProgress>> GetAccountAchievementsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) => throw Offline();
+
+        public Task<IReadOnlyList<Core.Collections.AchievementCategory>> GetAchievementCategoriesAsync(CancellationToken cancellationToken = default) => throw Offline();
+
+        public Task<IReadOnlyList<Core.Collections.CollectionDefinition>> GetAchievementsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) => throw Offline();
+
+        public Task<IReadOnlyList<Core.Collections.AccountAchievementBits>> GetAccountAchievementBitsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) => throw Offline();
+
+        public Task<Core.Collections.WorldMap> GetWorldMapAsync(CancellationToken cancellationToken = default) => throw Offline();
     }
 }
 

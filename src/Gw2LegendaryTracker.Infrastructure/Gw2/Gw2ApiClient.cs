@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Gw2LegendaryTracker.Core.Collections;
 using Gw2LegendaryTracker.Core.Cosmetics;
 using Gw2LegendaryTracker.Core.Crafting;
 using Gw2LegendaryTracker.Core.Gw2;
@@ -224,6 +225,134 @@ public sealed class Gw2ApiClient : IGw2ApiClient, ICosmeticsApiClient
 
         return result;
     }
+
+    public async Task<IReadOnlyList<AchievementCategory>> GetAchievementCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        var dtos = await GetAsync<List<CategoryDto?>>("v2/achievements/categories?ids=all&lang=en", apiKey: null, cancellationToken).ConfigureAwait(false);
+        return [.. dtos
+            .Where(d => d is { Id: > 0 } && !string.IsNullOrWhiteSpace(d.Name))
+            .Select(d => new AchievementCategory(d!.Id, d.Name!.Trim(), [.. (d.Achievements ?? []).Select(AchievementIdOf).Where(id => id > 0).Distinct()]))];
+    }
+
+    public async Task<IReadOnlyList<CollectionDefinition>> GetAchievementsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var result = new List<CollectionDefinition>();
+        foreach (var chunk in ids.Where(id => id > 0).Distinct().Chunk(MaxItemsPerRequest))
+        {
+            var query = string.Join(',', chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+            var dtos = await GetAsync<List<AchievementDefinitionDto?>>($"v2/achievements?ids={query}&lang=en", apiKey: null, cancellationToken, notFoundIsEmpty: true).ConfigureAwait(false);
+            result.AddRange((dtos ?? [])
+                .Where(d => d is { Id: > 0 } && !string.IsNullOrWhiteSpace(d.Name))
+                .Select(d => new CollectionDefinition(
+                    d!.Id,
+                    d.Name!.Trim(),
+                    d.Description ?? string.Empty,
+                    d.Flags?.Contains("Hidden", StringComparer.Ordinal) == true,
+                    // The bit index is the position in the list, the number /v2/account/achievements reports.
+                    [.. (d.Bits ?? []).Select((b, i) => new CollectionBit(
+                        i,
+                        b is { Id: > 0 } && b.Type is "Item" ? b.Id : null,
+                        string.IsNullOrWhiteSpace(b?.Text) ? null : b.Text))])));
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<AccountAchievementBits>> GetAccountAchievementBitsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var result = new List<AccountAchievementBits>();
+        foreach (var chunk in ids.Where(id => id > 0).Distinct().Chunk(MaxItemsPerRequest))
+        {
+            var query = string.Join(',', chunk.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+
+            // As for the mastery achievements: 404 when the account has progress on none of the ids.
+            var dtos = await GetAsync<List<AchievementDto?>>($"v2/account/achievements?ids={query}", apiKey, cancellationToken, notFoundIsEmpty: true).ConfigureAwait(false);
+            result.AddRange((dtos ?? [])
+                .Where(d => d is { Id: > 0 })
+                .Select(d => new AccountAchievementBits(d!.Id, d.Done, [.. (d.Bits ?? []).Where(b => b >= 0).Distinct().Order()])));
+        }
+
+        return result;
+    }
+
+    public async Task<WorldMap> GetWorldMapAsync(CancellationToken cancellationToken = default)
+    {
+        var floor = await GetAsync<FloorDto>("v2/continents/1/floors/1?lang=en", apiKey: null, cancellationToken).ConfigureAwait(false);
+        var maps = new List<MapArea>();
+        var places = new List<MapPlace>();
+        foreach (var region in (floor.Regions ?? []).Values.OfType<RegionDto>())
+        {
+            foreach (var (key, map) in region.Maps ?? [])
+            {
+                if (map is null || !int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var mapId) || mapId <= 0
+                    || string.IsNullOrWhiteSpace(map.Name) || Rect(map.ContinentRect) is not { } c)
+                {
+                    continue;
+                }
+
+                var inner = Rect(map.MapRect) is { } m ? new MapRect(m.X0, m.Y0, m.X1, m.Y1) : null;
+                maps.Add(new MapArea(mapId, map.Name.Trim(), c.X0, c.Y0, c.X1, c.Y1, inner));
+
+                foreach (var poi in (map.PointsOfInterest ?? []).Values.OfType<PoiDto>())
+                {
+                    if (!string.IsNullOrWhiteSpace(poi.Name) && Point(poi.Coord) is { } p && KindOf(poi.Type) is { } kind)
+                    {
+                        places.Add(new MapPlace(poi.Name.Trim(), kind, mapId, p.X, p.Y, string.IsNullOrWhiteSpace(poi.ChatLink) ? null : poi.ChatLink));
+                    }
+                }
+
+                foreach (var sector in (map.Sectors ?? []).Values.OfType<SectorDto>())
+                {
+                    if (!string.IsNullOrWhiteSpace(sector.Name) && Point(sector.Coord) is { } p)
+                    {
+                        places.Add(new MapPlace(sector.Name.Trim(), PlaceKind.Sector, mapId, p.X, p.Y, null));
+                    }
+                }
+
+                foreach (var task in (map.Tasks ?? []).Values.OfType<TaskDto>())
+                {
+                    if (!string.IsNullOrWhiteSpace(task.Objective) && Point(task.Coord) is { } p)
+                    {
+                        places.Add(new MapPlace(task.Objective.Trim().TrimEnd('.'), PlaceKind.Heart, mapId, p.X, p.Y, null));
+                    }
+                }
+            }
+        }
+
+        if (maps.Count == 0)
+        {
+            throw new Gw2ApiException(Gw2ApiErrorKind.Unexpected, "De kaartgegevens van de Guild Wars 2-servers waren leeg.");
+        }
+
+        return new WorldMap(maps, places);
+    }
+
+    private static PlaceKind? KindOf(string? type) => type switch
+    {
+        "waypoint" => PlaceKind.Waypoint,
+        "landmark" => PlaceKind.Landmark,
+        "vista" => PlaceKind.Vista,
+        "unlock" => PlaceKind.Unlock,
+        _ => null,
+    };
+
+    private static (double X, double Y)? Point(List<double>? coord) =>
+        coord is { Count: >= 2 } && double.IsFinite(coord[0]) && double.IsFinite(coord[1]) ? (coord[0], coord[1]) : null;
+
+    private static (double X0, double Y0, double X1, double Y1)? Rect(List<List<double>?>? rect) =>
+        rect is { Count: 2 } && Point(rect[0]) is { } a && Point(rect[1]) is { } b && b.X > a.X && b.Y > a.Y ? (a.X, a.Y, b.X, b.Y) : null;
+
+    /// <summary>Categories list achievement ids as numbers, or (in newer schemas) as objects with an id.</summary>
+    private static int AchievementIdOf(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Number when element.TryGetInt32(out var id) => id,
+        JsonValueKind.Object when element.TryGetProperty("id", out var id) && id.TryGetInt32(out var value) => value,
+        _ => 0,
+    };
 
     public async Task<IReadOnlyList<CosmeticSkin>> GetAllSkinsAsync(IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -493,5 +622,29 @@ public sealed class Gw2ApiClient : IGw2ApiClient, ICosmeticsApiClient
 
     private sealed record MasteryPointsDto(List<RegionPointsDto?>? Totals, List<int>? Unlocked);
 
-    private sealed record AchievementDto(int Id, bool Done, int? Current, int? Max);
+    private sealed record AchievementDto(int Id, bool Done, int? Current, int? Max, List<int>? Bits);
+
+    private sealed record CategoryDto(int Id, string? Name, List<JsonElement>? Achievements);
+
+    private sealed record AchievementBitDto(string? Type, int? Id, string? Text);
+
+    private sealed record AchievementDefinitionDto(int Id, string? Name, string? Description, List<string>? Flags, List<AchievementBitDto?>? Bits);
+
+    private sealed record PoiDto(string? Name, string? Type, List<double>? Coord, [property: JsonPropertyName("chat_link")] string? ChatLink);
+
+    private sealed record SectorDto(string? Name, List<double>? Coord);
+
+    private sealed record TaskDto(string? Objective, List<double>? Coord);
+
+    private sealed record FloorMapDto(
+        string? Name,
+        [property: JsonPropertyName("map_rect")] List<List<double>?>? MapRect,
+        [property: JsonPropertyName("continent_rect")] List<List<double>?>? ContinentRect,
+        [property: JsonPropertyName("points_of_interest")] Dictionary<string, PoiDto?>? PointsOfInterest,
+        Dictionary<string, SectorDto?>? Sectors,
+        Dictionary<string, TaskDto?>? Tasks);
+
+    private sealed record RegionDto(string? Name, Dictionary<string, FloorMapDto?>? Maps);
+
+    private sealed record FloorDto(Dictionary<string, RegionDto?>? Regions);
 }

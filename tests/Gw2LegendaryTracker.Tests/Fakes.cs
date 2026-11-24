@@ -232,6 +232,45 @@ internal sealed class FakeApiClient : IGw2ApiClient
             ? Task.FromResult<IReadOnlyList<AchievementProgress>>([.. Achievements.Where(a => ids.Contains(a.Id))])
             : Task.FromException<IReadOnlyList<AchievementProgress>>(MasteryFailure);
     }
+
+    public List<Core.Collections.AchievementCategory> AchievementCategories { get; } = [];
+
+    public List<Core.Collections.CollectionDefinition> AchievementDefinitions { get; } = [];
+
+    public List<Core.Collections.AccountAchievementBits> AchievementBits { get; } = [];
+
+    public Core.Collections.WorldMap World { get; set; } = CollectionTestData.World();
+
+    /// <summary>When set, every collection call fails with it.</summary>
+    public Exception? CollectionFailure { get; set; }
+
+    public int WorldMapRequests { get; private set; }
+
+    public List<IReadOnlyCollection<int>> AchievementBitRequests { get; } = [];
+
+    public Task<IReadOnlyList<Core.Collections.AchievementCategory>> GetAchievementCategoriesAsync(CancellationToken cancellationToken = default) =>
+        CollectionFailure is null
+            ? Task.FromResult<IReadOnlyList<Core.Collections.AchievementCategory>>([.. AchievementCategories])
+            : Task.FromException<IReadOnlyList<Core.Collections.AchievementCategory>>(CollectionFailure);
+
+    public Task<IReadOnlyList<Core.Collections.CollectionDefinition>> GetAchievementsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) =>
+        CollectionFailure is null
+            ? Task.FromResult<IReadOnlyList<Core.Collections.CollectionDefinition>>([.. AchievementDefinitions.Where(d => ids.Contains(d.AchievementId))])
+            : Task.FromException<IReadOnlyList<Core.Collections.CollectionDefinition>>(CollectionFailure);
+
+    public Task<IReadOnlyList<Core.Collections.AccountAchievementBits>> GetAccountAchievementBitsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default)
+    {
+        AchievementBitRequests.Add(ids);
+        return CollectionFailure is null
+            ? Task.FromResult<IReadOnlyList<Core.Collections.AccountAchievementBits>>([.. AchievementBits.Where(a => ids.Contains(a.Id))])
+            : Task.FromException<IReadOnlyList<Core.Collections.AccountAchievementBits>>(CollectionFailure);
+    }
+
+    public Task<Core.Collections.WorldMap> GetWorldMapAsync(CancellationToken cancellationToken = default)
+    {
+        WorldMapRequests++;
+        return CollectionFailure is null ? Task.FromResult(World) : Task.FromException<Core.Collections.WorldMap>(CollectionFailure);
+    }
 }
 
 internal sealed class FakeMasteryDefinitionStore : IMasteryDefinitionStore

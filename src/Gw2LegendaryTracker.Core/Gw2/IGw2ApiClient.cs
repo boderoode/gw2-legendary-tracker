@@ -53,4 +53,19 @@ public interface IGw2ApiClient
     /// no progress on are left out of the result.
     /// </summary>
     Task<IReadOnlyList<AchievementProgress>> GetAccountAchievementsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>All achievement categories with the ids of their achievements (public).</summary>
+    Task<IReadOnlyList<Collections.AchievementCategory>> GetAchievementCategoriesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Achievements with their bits (public). Unknown ids and malformed achievements are left out.</summary>
+    Task<IReadOnlyList<Collections.CollectionDefinition>> GetAchievementsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Which bits (steps) of the given achievements the account has done. Needs the "progression" permission.
+    /// Achievements without progress are left out.
+    /// </summary>
+    Task<IReadOnlyList<Collections.AccountAchievementBits>> GetAccountAchievementBitsAsync(string apiKey, IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>The maps of Tyria (continent 1, floor 1) with their rectangles and named places (public).</summary>
+    Task<Collections.WorldMap> GetWorldMapAsync(CancellationToken cancellationToken = default);
 }
