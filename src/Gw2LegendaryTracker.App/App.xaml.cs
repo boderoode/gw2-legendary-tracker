@@ -6,6 +6,7 @@ using Gw2LegendaryTracker.App.Services;
 using Gw2LegendaryTracker.App.ViewModels;
 using Gw2LegendaryTracker.App.Views;
 using Gw2LegendaryTracker.Core.Acquisition;
+using Gw2LegendaryTracker.Core.Collections;
 using Gw2LegendaryTracker.Core.Cosmetics;
 using Gw2LegendaryTracker.Core.Crafting;
 using Gw2LegendaryTracker.Core.Crafting.Forge;
@@ -21,6 +22,7 @@ using Gw2LegendaryTracker.Core.Sync;
 using Gw2LegendaryTracker.Core.Trading;
 using Gw2LegendaryTracker.Infrastructure.Gw2;
 using Gw2LegendaryTracker.Infrastructure.Logging;
+using Gw2LegendaryTracker.Infrastructure.Mumble;
 using Gw2LegendaryTracker.Infrastructure.Security;
 using Gw2LegendaryTracker.Infrastructure.Persistence;
 
@@ -43,7 +45,13 @@ public partial class App : Application
     private AcquisitionService? _acquisitions;
     private MasteryPlanService? _masteryPlans;
     private MasteryProgressService? _masteryProgress;
+    private HttpClient? _wikiHttp;
+    private WikiClient? _wiki;
+    private CollectionProgressService? _collectionProgress;
+    private MarkService? _marks;
+    private MumbleLinkReader? _mumble;
     private HotkeyService? _hotkey;
+    private HotkeyService? _markHotkey;
     private OverlayController? _overlay;
     private FashionStudioWindow? _fashionStudio;
     private FileAppLog? _log;
@@ -89,7 +97,13 @@ public partial class App : Application
         _log?.Info("Afgesloten");
         _overlay?.Dispose();
         _hotkey?.Dispose();
+        _markHotkey?.Dispose();
         _viewModel?.Dispose();
+        _collectionProgress?.Dispose();
+        _marks?.Dispose();
+        _mumble?.Dispose();
+        _wiki?.Dispose();
+        _wikiHttp?.Dispose();
         _acquisitions?.Dispose();
         _planning?.Dispose();
         _goalService?.Dispose();
@@ -183,7 +197,18 @@ public partial class App : Application
         var masteryCatalog = new MasteryCatalog(api, new SqliteMasteryDefinitionStore(database));
         var masteryPlans = _masteryPlans = new MasteryPlanService(new SqliteMasteryPlanStore(database), masteryCatalog);
         var masteryProgress = _masteryProgress = new MasteryProgressService(api, new SqliteMasteryProgressStore(database), masteryCatalog, () => masteryPlans.AchievementIds);
-        var sync = new SyncService(api, keys, new SqliteSnapshotStore(database), _state, inventory, masteries: masteryProgress);
+
+        // Collections: steps from the API, places from the wiki (its MediaWiki API, asked politely and kept locally), the
+        // player's position from the game's MumbleLink (read only).
+        _wikiHttp = new HttpClient { BaseAddress = new Uri(WikiClient.BaseAddress), Timeout = TimeSpan.FromSeconds(30) };
+        _wiki = new WikiClient(_wikiHttp, AppInfo.Version);
+        var collectionStore = new SqliteCollectionStore(database);
+        var collectionCatalog = new CollectionCatalog(api, collectionStore, _wiki);
+        var collectionProgress = _collectionProgress = new CollectionProgressService(api, collectionStore, collectionCatalog);
+        var marks = _marks = new MarkService(new SqliteMarkStore(database));
+        _mumble = new MumbleLinkReader();
+
+        var sync = new SyncService(api, keys, new SqliteSnapshotStore(database), _state, inventory, masteries: masteryProgress, collections: collectionProgress);
         var catalog = new ItemCatalog(api, new SqliteItemInfoStore(database));
 
         _goalService = new GoalService(new SqliteGoalStore(database));
@@ -210,7 +235,7 @@ public partial class App : Application
         var forge = new ForgeRecipeCatalog(forgeClient, forgeKeys, new SqliteForgeRecipeStore(database), api);
         var provider = new RecipeBookProvider(recipes, forge, token => LocalRecipeFiles.LoadAsync(RecipeFolders(), token), _acquisitions);
         var recipeData = new RecipeDataViewModel(new ForgeConnectionService(forgeClient, forgeKeys), forge, provider, _planning, goals, _acquisitions, log, Dispatcher);
-        var userData = new UserDataTransferService(_state, _goalService, acquisitions: _acquisitions, masteryPlans: masteryPlans, masteryCatalog: masteryCatalog);
+        var userData = new UserDataTransferService(_state, _goalService, acquisitions: _acquisitions, masteryPlans: masteryPlans, masteryCatalog: masteryCatalog, marks: marks);
         var transfer = new DataTransferViewModel(userData, log, DataPath("backups"), log is FileAppLog file ? file.Directory : DataPath("logs"));
 
         _viewModel = new AppViewModel(
@@ -223,6 +248,7 @@ public partial class App : Application
             transfer,
             new AcquisitionsViewModel(_acquisitions, currencyCatalog, catalog, DataPath("recipes"), Dispatcher),
             new MasteriesViewModel(masteryPlans, masteryCatalog, masteryProgress, userData, log, DataPath("backups"), Dispatcher),
+            new CollectionsViewModel(collectionCatalog, collectionProgress, marks, _mumble, _state, log, Dispatcher),
             log,
             Dispatcher);
         _overlay = new OverlayController(_viewModel);
@@ -239,6 +265,9 @@ public partial class App : Application
         _hotkey = new HotkeyService();
         _hotkey.Pressed += (_, _) => _overlay.Toggle();
         _viewModel.HotkeyError = _hotkey.TryRegister(_state.Settings.Overlay.ToggleHotkey);
+        _markHotkey = new HotkeyService(HotkeyService.MarkId);
+        _markHotkey.Pressed += (_, _) => _viewModel.MarkHereCommand.Execute(null);
+        _viewModel.MarkHotkeyError = _markHotkey.TryRegister(_state.Settings.Overlay.MarkHotkey);
 
         mainWindow.Show();
         if (_state.Settings.Overlay.ShowOnStartup)

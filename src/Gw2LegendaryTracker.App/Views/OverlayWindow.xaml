@@ -275,6 +275,20 @@
                         <Binding Path="IsMasteryMode" Converter="{x:Static local:VisibilityConverter.Instance}" />
                     </TextBlock.Visibility>
                 </TextBlock>
+                <!-- Collection: a map pin, and the journey's name. -->
+                <Border Width="28" Height="28" CornerRadius="6" Margin="0,0,10,0" VerticalAlignment="Center" Background="{StaticResource AccentSoftBrush}">
+                    <Border.Visibility>
+                        <Binding Path="IsCollectionMode" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                    </Border.Visibility>
+                    <TextBlock Text="&#xE707;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                               Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Collections.Title, TargetNullValue=Collectie, FallbackValue=Collectie}" FontSize="14" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Collections.Title}">
+                    <TextBlock.Visibility>
+                        <Binding Path="IsCollectionMode" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                    </TextBlock.Visibility>
+                </TextBlock>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <Button Content="&#xE72C;" Style="{StaticResource IconButton}" Command="{Binding SyncNowCommand}"
                             ToolTip="Nu bijwerken" AutomationProperties.Name="Nu bijwerken" />
@@ -291,6 +305,8 @@
                              AutomationProperties.Name="Overlay toont Legendaries" />
                 <RadioButton Content="Masteries" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsMasteryMode, Mode=TwoWay}"
                              AutomationProperties.Name="Overlay toont Masteries" />
+                <RadioButton Content="Collectie" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsCollectionMode, Mode=TwoWay}"
+                             AutomationProperties.Name="Overlay toont de collectie" />
             </StackPanel>
 
             <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -701,21 +717,148 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
+
+                    <!-- Collection: where to go now. Progress, the next step, and a compass from the game's position. -->
+                    <StackPanel DataContext="{Binding Collections}">
+                        <StackPanel.Visibility>
+                            <Binding Path="DataContext.IsCollectionMode" RelativeSource="{RelativeSource AncestorType=Window}" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                        </StackPanel.Visibility>
+
+                        <!-- Empty state: no collection chosen yet. -->
+                        <StackPanel Margin="0,8,0,0">
+                            <StackPanel.Visibility>
+                                <Binding Path="HasNoSelection" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                            </StackPanel.Visibility>
+                            <TextBlock Text="Kies in het hoofdvenster (tab Collecties) welke collectie je wilt doen." Style="{StaticResource Wrapping}" />
+                            <Button Content="Hoofdvenster openen" Style="{StaticResource SoftButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    Command="{Binding DataContext.ShowCollectionsInMainWindowCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        </StackPanel>
+
+                        <StackPanel>
+                            <StackPanel.Visibility>
+                                <Binding Path="HasSelection" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                            </StackPanel.Visibility>
+                            <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Secondary}" HorizontalAlignment="Right" />
+                            <ProgressBar Height="4" Margin="0,4,0,0" Style="{StaticResource SoftBar}" Value="{Binding Progress, Mode=OneWay}" AutomationProperties.Name="Voortgang van de collectie" />
+
+                            <!-- The next step and the compass. -->
+                            <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="8" Background="{StaticResource SurfaceBrush}">
+                                <StackPanel>
+                                    <TextBlock Text="VOLGENDE STAP" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                                    <TextBlock Style="{StaticResource Wrapping}" FontSize="12" Foreground="{StaticResource MutedBrush}"
+                                               Text="Geen open stap met een plek. Zoek de plekken op in het hoofdvenster, of synchroniseer.">
+                                        <TextBlock.Visibility>
+                                            <Binding Path="HasNext" Converter="{x:Static local:InverseVisibilityConverter.Instance}" />
+                                        </TextBlock.Visibility>
+                                    </TextBlock>
+                                    <Grid DataContext="{Binding Next}">
+                                        <Grid.Visibility>
+                                            <Binding Path="DataContext.Collections.HasNext" RelativeSource="{RelativeSource AncestorType=Window}" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                        </Grid.Visibility>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Style="{StaticResource Wrapping}" />
+                                            <TextBlock Text="{Binding WhereText}" Style="{StaticResource Secondary}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,-4,-6,0">
+                                            <Button Content="&#xE707;" Style="{StaticResource IconButton}" ToolTip="{Binding WaypointToolTip}"
+                                                    AutomationProperties.Name="{Binding WaypointButtonName}" CommandParameter="{Binding Waypoint}"
+                                                    Command="{Binding DataContext.Collections.OverlayCopyWaypointCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <Button.Visibility>
+                                                    <Binding Path="HasWaypoint" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                                </Button.Visibility>
+                                            </Button>
+                                            <Button Content="&#xE774;" Style="{StaticResource IconButton}" ToolTip="Wiki"
+                                                    AutomationProperties.Name="{Binding WikiButtonName}" CommandParameter="{Binding WikiUrl}"
+                                                    Command="{Binding DataContext.Collections.OpenWikiCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                            <Button Content="&#xE7B7;" Style="{StaticResource IconButton}"
+                                                    ToolTip="{Binding DataContext.MarkHotkeyText, RelativeSource={RelativeSource AncestorType=Window}, StringFormat=Markeer hier: bewaar je plek bij deze stap ({0})}"
+                                                    AutomationProperties.Name="Markeer hier"
+                                                    Command="{Binding DataContext.MarkHereCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Compass: an arrow relative to where the camera looks, the distance, and which way. -->
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.Visibility>
+                                            <Binding Path="HasNext" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                        </Grid.Visibility>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Path Width="34" Height="34" Margin="0,0,12,0" Stretch="Uniform" Fill="{StaticResource AccentBrush}"
+                                              Data="M 12 1 L 21 22 L 12 16.5 L 3 22 Z" RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center"
+                                              AutomationProperties.Name="Richting naar de volgende stap">
+                                            <Path.RenderTransform>
+                                                <RotateTransform Angle="{Binding CompassAngle}" />
+                                            </Path.RenderTransform>
+                                            <Path.Visibility>
+                                                <Binding Path="HasArrow" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                            </Path.Visibility>
+                                        </Path>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CompassHeadline}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                                       Style="{StaticResource Wrapping}" AutomationProperties.LiveSetting="Off" />
+                                            <TextBlock Text="{Binding CompassDetail}" Style="{StaticResource Secondary}" TextWrapping="Wrap">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="HasCompassDetail" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                                </TextBlock.Visibility>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Expanded: the next stops on this map. -->
+                            <StackPanel Margin="0,14,0,0">
+                                <StackPanel.Visibility>
+                                    <Binding Path="DataContext.IsExpanded" RelativeSource="{RelativeSource AncestorType=Window}" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                </StackPanel.Visibility>
+                                <TextBlock Text="ROUTE IN DEZE MAP" Style="{StaticResource Caption}" />
+                                <ItemsControl ItemsSource="{Binding OverlayRoute}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,9" AutomationProperties.Name="{Binding Step.AccessibleName}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="22" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Number}" Style="{StaticResource Secondary}" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Step.Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Step.Name}" />
+                                                    <TextBlock Text="{Binding Step.WhereText}" Style="{StaticResource Secondary}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Step.WhereText}" />
+                                                    <TextBlock Text="{Binding TeleportText}" Style="{StaticResource Secondary}" FontSize="11" FontStyle="Italic">
+                                                        <TextBlock.Visibility>
+                                                            <Binding Path="HasTeleport" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                                                        </TextBlock.Visibility>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- 4. Status: small, in the corner. The full text is in the tooltip. A short confirmation (a copied waypoint) takes its place for a moment. -->
             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0" ToolTip="{Binding SyncText}">
                 <StackPanel.Visibility>
-                    <Binding Path="Masteries.HasOverlayNotice" Converter="{x:Static local:InverseVisibilityConverter.Instance}" />
+                    <Binding Path="HasOverlayNotice" Converter="{x:Static local:InverseVisibilityConverter.Instance}" />
                 </StackPanel.Visibility>
                 <Ellipse Style="{StaticResource SyncDot}" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding SyncShortText}" Style="{StaticResource Secondary}" FontSize="11" />
             </StackPanel>
-            <TextBlock Grid.Row="3" Text="{Binding Masteries.OverlayNotice}" Style="{StaticResource Secondary}" FontSize="11" Foreground="{StaticResource AccentBrush}"
-                       HorizontalAlignment="Right" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Grid.Row="3" Text="{Binding OverlayNotice}" Style="{StaticResource Secondary}" FontSize="11" Foreground="{StaticResource AccentBrush}"
+                       HorizontalAlignment="Right" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis">
                 <TextBlock.Visibility>
-                    <Binding Path="Masteries.HasOverlayNotice" Converter="{x:Static local:VisibilityConverter.Instance}" />
+                    <Binding Path="HasOverlayNotice" Converter="{x:Static local:VisibilityConverter.Instance}" />
                 </TextBlock.Visibility>
             </TextBlock>
         </Grid>

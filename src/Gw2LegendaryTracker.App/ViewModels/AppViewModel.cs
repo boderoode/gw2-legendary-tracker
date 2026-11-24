@@ -42,6 +42,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     private string? _pendingMode;
     private bool _isOverlayVisible;
     private string? _hotkeyError;
+    private string? _markHotkeyError;
     private string? _errorMessage;
     private bool _hasApiKey;
     private bool _isBusy;
@@ -58,11 +59,13 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         DataTransferViewModel dataTransfer,
         AcquisitionsViewModel acquisitions,
         MasteriesViewModel masteries,
+        CollectionsViewModel collections,
         IAppLog log,
         Dispatcher dispatcher)
     {
         Inventory = inventory;
         Masteries = masteries;
+        Collections = collections;
         Goals = goals;
         RecipeData = recipeData;
         DataTransfer = dataTransfer;
@@ -87,15 +90,52 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         HideOverlayCommand = new RelayCommand(() => OverlayHideRequested?.Invoke(this, EventArgs.Empty));
         SyncNowCommand = new RelayCommand(() => _ = SyncAsync());
         Masteries.SyncRequested += OnMasteriesSyncRequested;
+        Collections.SyncRequested += OnCollectionsSyncRequested;
+        Masteries.PropertyChanged += OnOverlayNoticeChanged;
+        Collections.PropertyChanged += OnOverlayNoticeChanged;
         OpenAccountTabCommand = new RelayCommand(() => SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Account));
         ShowMasteriesInMainWindowCommand = new RelayCommand(() =>
         {
             SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Masteries);
             MainWindowRequested?.Invoke(this, EventArgs.Empty);
         });
+        ShowCollectionsInMainWindowCommand = new RelayCommand(() =>
+        {
+            SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Collections);
+            MainWindowRequested?.Invoke(this, EventArgs.Empty);
+        });
+        MarkHereCommand = new RelayCommand(() => _ = Collections.MarkNextHereAsync());
     }
 
     public ICommand OpenAccountTabCommand { get; }
+
+    /// <summary>From the overlay: open the main window on the Collections tab, where a collection is chosen.</summary>
+    public ICommand ShowCollectionsInMainWindowCommand { get; }
+
+    /// <summary>"Markeer hier": the hotkey and the overlay's button save the player's position for the next step.</summary>
+    public ICommand MarkHereCommand { get; }
+
+    public CollectionsViewModel Collections { get; }
+
+    /// <summary>The overlay footer's short confirmation, from the mode that is shown.</summary>
+    public string? OverlayNotice => IsMasteryMode ? Masteries.OverlayNotice : IsCollectionMode ? Collections.OverlayNotice : null;
+
+    public bool HasOverlayNotice => OverlayNotice is not null;
+
+    public string MarkHotkeyText => FormatHotkey(Overlay.MarkHotkey);
+
+    public string? MarkHotkeyError
+    {
+        get => _markHotkeyError;
+        set
+        {
+            _markHotkeyError = value;
+            RaisePropertyChanged(nameof(MarkHotkeyError));
+            RaisePropertyChanged(nameof(HasMarkHotkeyError));
+        }
+    }
+
+    public bool HasMarkHotkeyError => _markHotkeyError is not null;
 
     /// <summary>From the overlay: open the main window on the Masteries tab, where a plan is imported.</summary>
     public ICommand ShowMasteriesInMainWindowCommand { get; }
@@ -221,7 +261,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     /// <summary>The overlay shows the Legendaries (the default).</summary>
     public bool IsLegendaryMode
     {
-        get => !IsMasteryMode;
+        get => !IsMasteryMode && !IsCollectionMode;
         set => SelectMode(value, OverlayModes.Legendaries);
     }
 
@@ -231,6 +271,16 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         get => OverlayModes.IsMasteries(_pendingMode ?? Overlay.Mode);
         set => SelectMode(value, OverlayModes.Masteries);
     }
+
+    /// <summary>The overlay shows the collection's next step and the compass. Remembered across restarts.</summary>
+    public bool IsCollectionMode
+    {
+        get => OverlayModes.IsCollections(_pendingMode ?? Overlay.Mode);
+        set => SelectMode(value, OverlayModes.Collections);
+    }
+
+    /// <summary>What the overlay shows now, as stored ("legendaries" when nothing else is chosen).</summary>
+    private string ShownMode => IsMasteryMode ? OverlayModes.Masteries : IsCollectionMode ? OverlayModes.Collections : OverlayModes.Legendaries;
 
     private OverlayMasteryTab _masteryTab = OverlayMasteryTab.Phase;
 
@@ -268,6 +318,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
             {
                 _isOverlayVisible = value;
                 RaisePropertyChanged(nameof(IsOverlayVisible));
+                UpdateTracking();
             }
         }
     }
@@ -368,6 +419,8 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         await RecipeData.InitializeAsync();
         await Goals.InitializeAsync();
         await Masteries.InitializeAsync();
+        await Collections.InitializeAsync();
+        UpdateTracking();
         await _sync.RestoreStatusAsync();
         HasApiKey = await _connection.HasKeyAsync();
         if (HasApiKey)
@@ -462,7 +515,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     private void SelectMode(bool selected, string mode)
     {
         // As with the tabs: only the newly checked radio button counts.
-        if (!selected || OverlayModes.IsMasteries(mode) == IsMasteryMode)
+        if (!selected || mode == ShownMode)
         {
             return;
         }
@@ -471,9 +524,47 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         // click is compared with what is shown, not with what is still being saved.
         _pendingMode = mode;
         Masteries.ClearOverlayNotice();
+        Collections.ClearOverlayNotice();
         RaisePropertyChanged(nameof(IsMasteryMode));
+        RaisePropertyChanged(nameof(IsCollectionMode));
         RaisePropertyChanged(nameof(IsLegendaryMode));
+        RaisePropertyChanged(nameof(OverlayNotice));
+        RaisePropertyChanged(nameof(HasOverlayNotice));
+        UpdateTracking();
         Persist(s => s with { Overlay = s.Overlay with { Mode = mode } });
+    }
+
+    /// <summary>The game's position is only read while the overlay is visible and shows the collection.</summary>
+    private void UpdateTracking() => Collections.IsTracking = IsOverlayVisible && IsCollectionMode;
+
+    private void OnOverlayNoticeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MasteriesViewModel.OverlayNotice) or "")
+        {
+            RaisePropertyChanged(nameof(OverlayNotice));
+            RaisePropertyChanged(nameof(HasOverlayNotice));
+        }
+    }
+
+    private void OnCollectionsSyncRequested(object? sender, EventArgs e)
+    {
+        if (HasApiKey)
+        {
+            _ = RefreshCollectionsAsync();
+        }
+    }
+
+    private async Task RefreshCollectionsAsync()
+    {
+        try
+        {
+            await _sync.RefreshCollectionsAsync();
+        }
+        catch (Exception ex)
+        {
+            // CollectionProgressService reports API and storage failures itself; this catches anything unforeseen.
+            _log.Failure("Collectievoortgang verversen mislukt", ex);
+        }
     }
 
     private void SelectMasteryTab(bool selected, OverlayMasteryTab tab)
@@ -508,7 +599,11 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         _state.SettingsChanged -= OnSettingsChanged;
         _state.SyncStatusChanged -= OnSyncStatusChanged;
         Masteries.SyncRequested -= OnMasteriesSyncRequested;
+        Collections.SyncRequested -= OnCollectionsSyncRequested;
+        Masteries.PropertyChanged -= OnOverlayNoticeChanged;
+        Collections.PropertyChanged -= OnOverlayNoticeChanged;
         Masteries.Dispose();
+        Collections.Dispose();
         Inventory.Dispose();
         Acquisitions.Dispose();
         RecipeData.Dispose();
@@ -598,12 +693,14 @@ public sealed class AppViewModel : ObservableObject, IDisposable
                 _pendingMainTab = null;
             }
 
-            if (_pendingMode is { } mode && OverlayModes.IsMasteries(settings.Overlay.Mode) == OverlayModes.IsMasteries(mode))
+            // Only the save of the chosen mode ends the wait; another setting saved meanwhile does not.
+            if (_pendingMode is { } mode && (settings.Overlay.Mode ?? OverlayModes.Legendaries) == mode)
             {
                 _pendingMode = null;
             }
 
             RaiseAllPropertiesChanged();
+            UpdateTracking();
         });
 
     private void OnSyncStatusChanged(object? sender, SyncStatus status) =>

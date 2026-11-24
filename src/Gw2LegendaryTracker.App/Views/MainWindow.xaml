@@ -883,6 +883,266 @@
                 </Grid>
             </TabItem>
 
+            <TabItem Header="Collecties" AutomationProperties.Name="Collecties">
+                <Grid DataContext="{Binding Collections}">
+                    <Grid.Resources>
+                        <!-- One step: name, where (with how sure), the wiki's hint, and what you can do with it. -->
+                        <DataTemplate x:Key="CollectionStepTemplate">
+                            <StackPanel AutomationProperties.Name="{Binding AccessibleName}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1" Text="{Binding StateText}" Margin="12,0,0,0" VerticalAlignment="Top">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="Done">
+                                                        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="Open">
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap">
+                                    <Run Text="{Binding WhereText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SourceText, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding HasHint, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button Content="Kopieer waypoint" Style="{StaticResource LinkButton}" Margin="0,0,12,0" ToolTip="{Binding WaypointToolTip}"
+                                            AutomationProperties.Name="{Binding WaypointButtonName}" CommandParameter="{Binding Waypoint}"
+                                            Command="{Binding DataContext.Collections.CopyWaypointCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Visibility="{Binding HasWaypoint, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                    <Button Content="Wiki" Style="{StaticResource LinkButton}" Margin="0,0,12,0" ToolTip="{Binding WikiUrl}"
+                                            AutomationProperties.Name="{Binding WikiButtonName}" CommandParameter="{Binding WikiUrl}"
+                                            Command="{Binding DataContext.Collections.OpenWikiCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Button Content="Markeer hier" Style="{StaticResource LinkButton}" Margin="0,0,12,0"
+                                            ToolTip="Bewaar waar je in het spel staat als de plek van deze stap"
+                                            AutomationProperties.Name="Markeer hier" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.Collections.MarkStepHereCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Button Content="Eigen markering verwijderen" Style="{StaticResource LinkButton}" Margin="0,0,12,0"
+                                            AutomationProperties.Name="Eigen markering verwijderen" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.Collections.RemoveMarkCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Visibility="{Binding HasOwnMark, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="24,16,24,24" MaxWidth="640">
+
+                            <!-- Choose a collection journey. -->
+                            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Collectie kiezen" Style="{StaticResource HeadingText}" />
+                                    <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,8" TextWrapping="Wrap"
+                                               Text="De precursor-collecties van Legendaries. De app zoekt per stap op waar je moet zijn, maakt een route en wijst je in de overlay de weg." />
+                                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Collectie zoeken" Margin="0,0,0,8" />
+                                    <TextBlock Style="{StaticResource MutedText}" Text="De collecties worden opgehaald…"
+                                               Visibility="{Binding HasNoGroups, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                    <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup, Mode=TwoWay}" MaxHeight="220"
+                                             ItemContainerStyle="{StaticResource PlainListBoxItem}" AutomationProperties.Name="Collecties">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,2">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Visibility="{Binding HasSelection, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                <!-- The journey at a glance, and finding the places. -->
+                                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource HeadingText}" FontSize="18" />
+                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Height="8" Margin="0,12,0,0" AutomationProperties.Name="Voortgang van de collectie" />
+                                        <TextBlock Text="{Binding ProgressText}" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding ProgressUnknownText}" Style="{StaticResource MutedText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding ProgressUnknown, Converter={x:Static local:VisibilityConverter.Instance}}" />
+
+                                        <StackPanel Margin="0,12,0,0" Visibility="{Binding NeedsLocating, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                            <TextBlock TextWrapping="Wrap"
+                                                       Text="De plekken van de stappen zijn nog niet opgezocht. De app vraagt ze één keer op bij de Guild Wars 2 Wiki, rustig zodat de wiki er geen last van heeft (een paar minuten), en bewaart ze op je pc." />
+                                            <Button Style="{StaticResource PrimaryButton}" Content="Plekken opzoeken" Command="{Binding LocateCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,12,0,0" Visibility="{Binding IsLocating, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                            <TextBlock Text="{Binding LocateText}" AutomationProperties.LiveSetting="Polite" />
+                                            <ProgressBar IsIndeterminate="True" Height="4" Margin="0,6,0,0" AutomationProperties.Name="Bezig met opzoeken" />
+                                            <Button Content="Stoppen" Command="{Binding CancelLocateCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                        <WrapPanel Margin="0,8,0,0" Visibility="{Binding CanRefreshLocations, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                            <Button Content="Plekken opnieuw opzoeken" Style="{StaticResource LinkButton}" Command="{Binding RefreshLocationsCommand}" Margin="0,0,16,0"
+                                                    ToolTip="Vraag alles opnieuw op bij de wiki, ook wat nog geen maand oud is" />
+                                            <Button Content="Voortgang verversen" Style="{StaticResource LinkButton}" Command="{Binding RefreshProgressCommand}"
+                                                    ToolTip="Haal opnieuw op welke stappen je al hebt" />
+                                        </WrapPanel>
+                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0" TextWrapping="Wrap">
+                                            <Run Text="Zet de overlay op" /><Run Text=" Collectie " FontWeight="SemiBold" /><Run Text="voor het kompas naar de volgende stap. Met" />
+                                            <Run Text="{Binding DataContext.MarkHotkeyText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}" FontWeight="SemiBold" />
+                                            <Run Text="bewaar je in het spel je plek bij die stap; die gaat dan voor op de wiki." />
+                                        </TextBlock>
+                                        <TextBlock Foreground="{StaticResource DangerBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Text="{Binding DataContext.MarkHotkeyError, StringFormat=De sneltoets voor markeren werkt niet: {0}, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   Visibility="{Binding DataContext.HasMarkHotkeyError, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- The route: open steps with a place, in the order to do them, map by map. -->
+                                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <TextBlock Text="Route" Style="{StaticResource HeadingText}" />
+                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,8" TextWrapping="Wrap"
+                                                   Text="De open stappen met een plek, op volgorde: elke map één keer, binnen een map de kortste weg (in rechte lijnen; de app kent het terrein niet). Draait het spel, dan begint de route waar jij staat." />
+                                        <TextBlock Style="{StaticResource MutedText}" Text="Geen open stappen met een plek op de kaart."
+                                                   Visibility="{Binding HasRoute, Converter={x:Static local:InverseVisibilityConverter.Instance}}" />
+                                        <ItemsControl ItemsSource="{Binding Route}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding MapHeader}" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,12,0,2"
+                                                                   Visibility="{Binding HasMapHeader, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                                        <Grid Margin="0,6,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="28" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Number}" Style="{StaticResource MutedText}" VerticalAlignment="Top" />
+                                                            <StackPanel Grid.Column="1">
+                                                                <TextBlock Text="{Binding TeleportText}" Style="{StaticResource MutedText}" FontStyle="Italic"
+                                                                           Visibility="{Binding HasTeleport, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                                                                <ContentControl Content="{Binding Step}" ContentTemplate="{StaticResource CollectionStepTemplate}" Focusable="False" IsTabStop="False" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Open steps without a place: only a zone, or nothing to walk to. -->
+                                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16"
+                                        Visibility="{Binding HasElsewhere, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                    <StackPanel>
+                                        <TextBlock Text="Zonder vaste plek" Style="{StaticResource HeadingText}" />
+                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Text="Stappen waarvan alleen de zone bekend is, of die je overal doet: combineren, craften, drops, fractals. Vind je de plek, gebruik dan Markeer hier." />
+                                        <ItemsControl ItemsSource="{Binding Elsewhere}" Focusable="False" ItemTemplate="{StaticResource CollectionStepTemplate}">
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Margin" Value="0,10,0,0" />
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- All steps per part, done ones included. -->
+                                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <TextBlock Text="Alle stappen" Style="{StaticResource HeadingText}" />
+                                        <ItemsControl ItemsSource="{Binding Parts}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Expander Margin="0,8,0,0" AutomationProperties.Name="{Binding Title}">
+                                                        <Expander.Header>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding ProgressText}" Style="{StaticResource MutedText}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Expander.Header>
+                                                        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" Margin="24,0,0,8" ItemTemplate="{StaticResource CollectionStepTemplate}">
+                                                            <ItemsControl.ItemContainerStyle>
+                                                                <Style TargetType="ContentPresenter">
+                                                                    <Setter Property="Margin" Value="0,10,0,0" />
+                                                                </Style>
+                                                            </ItemsControl.ItemContainerStyle>
+                                                        </ItemsControl>
+                                                    </Expander>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Marker packs: exact positions from packs you download yourself (TacO/Blish format). -->
+                            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Marker packs" Style="{StaticResource HeadingText}" />
+                                    <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,8" TextWrapping="Wrap"
+                                               Text="Heb je een marker pack (.taco, zoals Blish HUD en TacO gebruiken) met markers voor een collectie, importeer het dan: die posities gaan voor op de wiki. Alleen markers bij achievements worden bewaard; het pack zelf niet." />
+                                    <Button Content="Marker pack importeren…" Click="OnImportPackClick" HorizontalAlignment="Left" />
+                                    <ItemsControl ItemsSource="{Binding Packs}" Focusable="False" Margin="0,8,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding CountText}" Style="{StaticResource MutedText}" Margin="12,0" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="2" Content="Verwijderen" Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat=Marker pack {0} verwijderen}"
+                                                            Command="{Binding DataContext.Collections.RemovePackCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Feedback on the last action stays in view, wherever the button was on the page. -->
+                    <Border Grid.Row="1" MaxWidth="640" Margin="24,0,24,16" Padding="12,10" CornerRadius="8"
+                            Background="{StaticResource SurfaceBrush}" BorderThickness="1"
+                            Visibility="{Binding HasMessage, Converter={x:Static local:VisibilityConverter.Instance}}"
+                            AutomationProperties.LiveSetting="Polite">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Content="Sluiten" Style="{StaticResource LinkButton}" VerticalAlignment="Top" Margin="12,0,0,0"
+                                    Command="{Binding DismissMessageCommand}" AutomationProperties.Name="Melding sluiten" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
             <TabItem Header="Account &amp; instellingen" AutomationProperties.Name="Account en instellingen">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="24,16,24,24" MaxWidth="640">

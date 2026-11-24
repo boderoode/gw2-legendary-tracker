@@ -21,6 +21,7 @@ public partial class MainWindow : Window
             {
                 viewModel.Goals.AddSourceRequested += OnAddSourceRequested;
                 viewModel.Masteries.ClipboardRequested += OnClipboardRequested;
+                viewModel.Collections.ClipboardRequested += OnClipboardRequested;
             }
         };
     }
@@ -180,6 +181,28 @@ public partial class MainWindow : Window
         }
 
         await ImportPlanTextAsync(read.Text);
+    }
+
+    private async void OnImportPackClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Marker pack importeren",
+            Filter = "Marker pack (*.taco;*.zip)|*.taco;*.zip|Alle bestanden (*.*)|*.*",
+            CheckFileExists = true,
+        };
+
+        // Packs downloaded with Blish HUD live here; start there when it exists.
+        var blish = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Guild Wars 2", "addons", "blishhud", "markers");
+        if (Directory.Exists(blish))
+        {
+            dialog.InitialDirectory = blish;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await ViewModel.Collections.ImportPackAsync(dialog.FileName);
+        }
     }
 
     private async Task ImportPlanTextAsync(string text)
