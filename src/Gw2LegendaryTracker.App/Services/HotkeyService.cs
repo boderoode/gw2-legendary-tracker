@@ -5,16 +5,23 @@ using Gw2LegendaryTracker.Core.Settings;
 
 namespace Gw2LegendaryTracker.App.Services;
 
-/// <summary>Registers one system-wide hotkey on a hidden message-only window.</summary>
+/// <summary>Registers one system-wide hotkey on a hidden message-only window. Each hotkey of the app has its own instance and id.</summary>
 public sealed class HotkeyService : IDisposable
 {
-    private const int HotkeyId = 0x4C54;
+    /// <summary>The overlay toggle.</summary>
+    public const int ToggleId = 0x4C54;
+
+    /// <summary>"Markeer hier" for a collection step.</summary>
+    public const int MarkId = 0x4D4B;
+
+    private readonly int _id;
 
     private readonly HwndSource _source;
     private bool _isRegistered;
 
-    public HotkeyService()
+    public HotkeyService(int id = ToggleId)
     {
+        _id = id;
         _source = new HwndSource(new HwndSourceParameters("Gw2LegendaryTracker.HotkeyWindow")
         {
             ParentWindow = NativeMethods.HwndMessage,
@@ -30,7 +37,7 @@ public sealed class HotkeyService : IDisposable
         ArgumentNullException.ThrowIfNull(gesture);
         Unregister();
 
-        if (!NativeMethods.RegisterHotKey(_source.Handle, HotkeyId, ToNativeModifiers(gesture.Modifiers), (uint)gesture.VirtualKey))
+        if (!NativeMethods.RegisterHotKey(_source.Handle, _id, ToNativeModifiers(gesture.Modifiers), (uint)gesture.VirtualKey))
         {
             // The usual cause is another application already owning this combination.
             return new Win32Exception().Message;
@@ -57,14 +64,14 @@ public sealed class HotkeyService : IDisposable
     {
         if (_isRegistered)
         {
-            NativeMethods.UnregisterHotKey(_source.Handle, HotkeyId);
+            NativeMethods.UnregisterHotKey(_source.Handle, _id);
             _isRegistered = false;
         }
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (msg == NativeMethods.WmHotkey && wParam == HotkeyId)
+        if (msg == NativeMethods.WmHotkey && wParam == _id)
         {
             handled = true;
             Pressed?.Invoke(this, EventArgs.Empty);

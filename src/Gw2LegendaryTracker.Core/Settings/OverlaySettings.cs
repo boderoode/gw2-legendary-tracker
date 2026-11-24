@@ -36,6 +36,9 @@ public sealed record OverlaySettings
     /// <summary>What the overlay shows (see <see cref="OverlayModes"/>); <c>null</c> for Legendaries.</summary>
     public string? Mode { get; init; }
 
+    /// <summary>Saves the player's position as the place of the next collection step ("markeer hier").</summary>
+    public HotkeyGesture MarkHotkey { get; init; } = HotkeyGesture.MarkDefault;
+
     /// <summary>Returns a copy with all numeric values clamped to their supported ranges.</summary>
     public OverlaySettings Normalize() => this with
     {
@@ -44,6 +47,7 @@ public sealed record OverlaySettings
         AutoHideSeconds = AutoHideSeconds is > 0 ? AutoHideSeconds : null,
         ToggleHotkey = ToggleHotkey is { IsValid: true } ? ToggleHotkey : HotkeyGesture.Default,
         Mode = OverlayModes.IsKnown(Mode) ? Mode : null,
+        MarkHotkey = MarkHotkey is { IsValid: true } ? MarkHotkey : HotkeyGesture.MarkDefault,
     };
 }
 
@@ -56,8 +60,13 @@ public static class OverlayModes
 
     public const string Masteries = "masteries";
 
-    public static bool IsKnown(string? mode) => mode is Legendaries or Masteries;
+    public const string Collections = "collections";
+
+    public static bool IsKnown(string? mode) => mode is Legendaries or Masteries or Collections;
 
     /// <summary>True when the overlay shows the mastery plan; anything else shows the Legendaries.</summary>
     public static bool IsMasteries(string? mode) => mode == Masteries;
+
+    /// <summary>True when the overlay shows the collection route and the compass.</summary>
+    public static bool IsCollections(string? mode) => mode == Collections;
 }
