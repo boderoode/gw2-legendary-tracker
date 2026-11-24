@@ -253,5 +253,116 @@ internal static class Migrations
             done    INTEGER NOT NULL
         ) WITHOUT ROWID;
         """,
+
+        // v11: collections. Public data (fetched times in public_data_meta under "collections" and "world-map"): the
+        // collection achievements, the maps and places of Tyria, and wiki pages as fetched. Derived data: where each step
+        // is (refreshable from the wiki). Account data: the done bits, replaced on every collection sync. User data
+        // (exported): own marks; markers from imported packs are kept until the pack is removed or imported again.
+        """
+        CREATE TABLE collection_definition (
+            achievement_id INTEGER PRIMARY KEY NOT NULL,
+            name           TEXT NOT NULL,
+            description    TEXT NOT NULL,
+            is_hidden      INTEGER NOT NULL,
+            category       TEXT NOT NULL,
+            sort_order     INTEGER NOT NULL
+        );
+
+        CREATE TABLE collection_bit (
+            achievement_id INTEGER NOT NULL REFERENCES collection_definition (achievement_id) ON DELETE CASCADE,
+            bit            INTEGER NOT NULL,
+            item_id        INTEGER NULL,
+            text           TEXT NULL,
+            PRIMARY KEY (achievement_id, bit)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE world_map (
+            map_id     INTEGER PRIMARY KEY NOT NULL,
+            name       TEXT NOT NULL,
+            left_x     REAL NOT NULL,
+            top_y      REAL NOT NULL,
+            right_x    REAL NOT NULL,
+            bottom_y   REAL NOT NULL,
+            map_left   REAL NULL,
+            map_bottom REAL NULL,
+            map_right  REAL NULL,
+            map_top    REAL NULL
+        );
+
+        CREATE TABLE world_place (
+            map_id    INTEGER NOT NULL,
+            name      TEXT NOT NULL,
+            kind      TEXT NOT NULL,
+            x         REAL NOT NULL,
+            y         REAL NOT NULL,
+            chat_link TEXT NULL
+        );
+        CREATE INDEX ix_world_place_map ON world_place (map_id);
+
+        CREATE TABLE wiki_page (
+            title       TEXT PRIMARY KEY NOT NULL,
+            wikitext    TEXT NULL,
+            fetched_utc TEXT NOT NULL
+        ) WITHOUT ROWID;
+
+        CREATE TABLE collection_step (
+            achievement_id INTEGER NOT NULL,
+            bit            INTEGER NOT NULL,
+            name           TEXT NOT NULL,
+            zone           TEXT NULL,
+            hint           TEXT NULL,
+            source         TEXT NOT NULL,
+            map_id         INTEGER NULL,
+            map_name       TEXT NULL,
+            x              REAL NULL,
+            y              REAL NULL,
+            label          TEXT NOT NULL,
+            waypoint       TEXT NULL,
+            PRIMARY KEY (achievement_id, bit)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE collection_located (
+            achievement_id INTEGER PRIMARY KEY NOT NULL,
+            located_utc    TEXT NOT NULL
+        );
+
+        CREATE TABLE account_collection_capture (
+            id           INTEGER PRIMARY KEY CHECK (id = 1),
+            captured_utc TEXT NOT NULL
+        );
+
+        CREATE TABLE account_collection (
+            achievement_id INTEGER PRIMARY KEY NOT NULL,
+            done           INTEGER NOT NULL
+        );
+
+        CREATE TABLE account_collection_bit (
+            achievement_id INTEGER NOT NULL,
+            bit            INTEGER NOT NULL,
+            PRIMARY KEY (achievement_id, bit)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE own_mark (
+            achievement_id INTEGER NOT NULL,
+            bit            INTEGER NOT NULL,
+            map_id         INTEGER NOT NULL,
+            x              REAL NOT NULL,
+            height         REAL NOT NULL,
+            z              REAL NOT NULL,
+            created_utc    TEXT NOT NULL,
+            PRIMARY KEY (achievement_id, bit)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE pack_marker (
+            pack           TEXT NOT NULL,
+            achievement_id INTEGER NOT NULL,
+            bit            INTEGER NOT NULL,
+            map_id         INTEGER NOT NULL,
+            x              REAL NOT NULL,
+            height         REAL NOT NULL,
+            z              REAL NOT NULL
+        );
+        CREATE INDEX ix_pack_marker_step ON pack_marker (achievement_id, bit);
+        """,
     ];
 }

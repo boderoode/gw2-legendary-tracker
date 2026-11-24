@@ -147,7 +147,7 @@ public sealed class SqliteMasteryStoreTests
         {
             await using var command = connection.CreateCommand();
             command.CommandText = "PRAGMA user_version;";
-            Assert.Equal(10L, await command.ExecuteScalarAsync());
+            Assert.Equal((long)Migrations.All.Count, await command.ExecuteScalarAsync());
         }
     }
 
