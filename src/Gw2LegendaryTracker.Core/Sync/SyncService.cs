@@ -18,9 +18,11 @@ public sealed class SyncService
     private readonly InventoryProvider _inventory;
     private readonly TimeProvider _time;
     private readonly MasteryProgressService? _masteries;
+    private readonly Collections.CollectionProgressService? _collections;
     private int _running;
 
     /// <param name="masteries">Also fetches the mastery data on every sync; its failures never fail the sync itself.</param>
+    /// <param name="collections">Also fetches the done collection steps on every sync; its failures never fail the sync either.</param>
     public SyncService(
         IGw2ApiClient api,
         IApiKeyStore keys,
@@ -28,7 +30,8 @@ public sealed class SyncService
         AppState state,
         InventoryProvider inventory,
         TimeProvider? time = null,
-        MasteryProgressService? masteries = null)
+        MasteryProgressService? masteries = null,
+        Collections.CollectionProgressService? collections = null)
     {
         _api = api;
         _keys = keys;
@@ -37,6 +40,38 @@ public sealed class SyncService
         _inventory = inventory;
         _time = time ?? TimeProvider.System;
         _masteries = masteries;
+        _collections = collections;
+    }
+
+    /// <summary>Fetches only the done collection steps, like <see cref="RefreshMasteriesAsync"/> does for the masteries.</summary>
+    public async Task RefreshCollectionsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_collections is null || await KeyAndPermissionsAsync(cancellationToken).ConfigureAwait(false) is not { } access)
+        {
+            return;
+        }
+
+        await _collections.RefreshAsync(access.Key, access.Permissions, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The stored key and its permissions; <c>null</c> without a key, offline or with an invalid key (the next sync reports that).</summary>
+    private async Task<(string Key, IReadOnlyCollection<string> Permissions)?> KeyAndPermissionsAsync(CancellationToken cancellationToken)
+    {
+        var key = await _keys.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (key is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var token = await _api.GetTokenInfoAsync(key, cancellationToken).ConfigureAwait(false);
+            return (key, token.Permissions);
+        }
+        catch (Gw2ApiException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Restores the "last synced" time from the stored snapshot so it is visible while offline.</summary>
@@ -57,29 +92,13 @@ public sealed class SyncService
     /// </summary>
     public async Task RefreshMasteriesAsync(CancellationToken cancellationToken = default)
     {
-        if (_masteries is null)
+        // Without a key, offline or with an invalid key nothing happens: the next full sync reports it.
+        if (_masteries is null || await KeyAndPermissionsAsync(cancellationToken).ConfigureAwait(false) is not { } access)
         {
             return;
         }
 
-        var key = await _keys.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (key is null)
-        {
-            return;
-        }
-
-        Gw2TokenInfo token;
-        try
-        {
-            token = await _api.GetTokenInfoAsync(key, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Gw2ApiException)
-        {
-            // Offline or an invalid key: the next full sync reports it.
-            return;
-        }
-
-        await _masteries.RefreshAsync(key, token.Permissions, cancellationToken).ConfigureAwait(false);
+        await _masteries.RefreshAsync(access.Key, access.Permissions, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Runs one synchronisation. Returns immediately when one is already running.</summary>
@@ -120,6 +139,11 @@ public sealed class SyncService
             {
                 // Reports its own problems (missing permission, failed fetch); the Legendary data above is already safe.
                 await _masteries.RefreshAsync(key, token.Permissions, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (_collections is not null)
+            {
+                await _collections.RefreshAsync(key, token.Permissions, cancellationToken).ConfigureAwait(false);
             }
 
             _state.ReportSyncStatus(new SyncStatus(SyncPhase.Succeeded, snapshot.CapturedUtc));

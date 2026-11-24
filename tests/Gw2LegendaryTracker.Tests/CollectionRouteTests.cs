@@ -168,3 +168,75 @@ public sealed class CollectionRoutePlannerTests
     private static double Length(RouteStop[] stops) =>
         Enumerable.Range(1, stops.Length - 1).Sum(i => WorldMap.Distance(stops[i - 1].X, stops[i - 1].Y, stops[i].X, stops[i].Y));
 }
+
+public sealed class CompassPresenterTests
+{
+    private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
+
+    private static readonly StepLocation Leaning = new(LocationSource.WikiExact, 1, "Testvallei", 1500, 1400, null, "bij Leaning Grade", "[&BAEAAAA=]");
+
+    private static GameLink Live(int mapId = 1, double x = 1500, double y = 1500, double frontZ = 1) =>
+        new(GameLinkState.Live, new PlayerPosition(mapId, x, y, 0, 10, 0, 0, frontZ));
+
+    [Fact]
+    public void On_the_same_map_the_arrow_points_and_the_distance_is_shown()
+    {
+        // Looking north (map z = 1) at a step 100 units north of the player.
+        var view = CompassPresenter.Describe(Live(), Leaning, Dutch);
+
+        Assert.True(view.HasArrow);
+        Assert.Equal(0, view.Angle!.Value, 6);
+        Assert.Equal("61 m", view.Headline);
+        Assert.Equal("voor je", view.Detail);
+    }
+
+    [Fact]
+    public void Close_by_the_step_is_here()
+    {
+        var view = CompassPresenter.Describe(Live(y: 1405), Leaning, Dutch);
+
+        Assert.False(view.HasArrow);
+        Assert.Equal("Je bent er", view.Headline);
+    }
+
+    [Theory]
+    [InlineData(GameLinkState.NotRunning, "Start Guild Wars 2 voor het kompas.")]
+    [InlineData(GameLinkState.Stale, "Het spel geeft nu geen positie door (laadscherm of karakterkeuze).")]
+    public void Without_a_live_game_it_says_where_to_go(GameLinkState state, string detail)
+    {
+        var view = CompassPresenter.Describe(new GameLink(state, null), Leaning, Dutch);
+
+        Assert.Equal(("Ga naar Testvallei", detail), (view.Headline, view.Detail));
+    }
+
+    [Fact]
+    public void On_another_map_it_says_to_go_there_and_to_use_the_waypoint()
+    {
+        var view = CompassPresenter.Describe(Live(mapId: 2), Leaning, Dutch);
+
+        Assert.False(view.HasArrow);
+        Assert.Equal("Ga naar Testvallei", view.Headline);
+        Assert.Contains("waypoint", view.Detail!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_zone_or_no_place_gives_no_arrow_but_an_explanation()
+    {
+        var zone = CompassPresenter.Describe(Live(), new StepLocation(LocationSource.Zone, 1, "Testvallei", null, null, null, "ergens in Testvallei"), Dutch);
+        var none = CompassPresenter.Describe(Live(), StepLocation.Nowhere("niet aan een plek gebonden"), Dutch);
+        var nothing = CompassPresenter.Describe(Live(), null, Dutch);
+
+        Assert.Equal("Ergens in Testvallei", zone.Headline);
+        Assert.Contains("markeer hier", zone.Detail!, StringComparison.Ordinal);
+        Assert.Equal(("Geen plek op de kaart", "niet aan een plek gebonden"), (none.Headline, none.Detail));
+        Assert.Equal("Geen stap met een plek", nothing.Headline);
+    }
+
+    [Fact]
+    public void A_mark_with_height_says_higher_or_lower()
+    {
+        var marked = Leaning with { Source = LocationSource.OwnMark, Height = 40 };
+
+        Assert.Equal("voor je · 30 m hoger", CompassPresenter.Describe(Live(), marked, Dutch).Detail);
+    }
+}

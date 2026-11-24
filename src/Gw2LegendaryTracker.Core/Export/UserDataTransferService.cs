@@ -82,8 +82,10 @@ public sealed class UserDataTransferService
         {
             try
             {
-                // The open tab is where the user is now, not something to restore from a file.
-                await _state.UpdateAsync(current => settings with { SelectedMainTab = current.SelectedMainTab }, cancellationToken).ConfigureAwait(false);
+                // The open tab and collection are where the user is now, not something to restore from a file.
+                await _state.UpdateAsync(
+                    current => settings with { SelectedMainTab = current.SelectedMainTab, SelectedCollection = current.SelectedCollection },
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Data.Common.DbException)
             {

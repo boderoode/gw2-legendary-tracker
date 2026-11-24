@@ -12,7 +12,8 @@ public sealed class MainTabsTests
     [InlineData(null, 0)]
     [InlineData("legendaries", 0)]
     [InlineData("masteries", 1)]
-    [InlineData("account", 2)]
+    [InlineData("collections", 2)]
+    [InlineData("account", 3)]
     [InlineData("bestaat-niet", 0)]
     [InlineData("Masteries", 0)]
     public void A_stored_tab_name_maps_to_its_position(string? name, int expected) =>
@@ -33,7 +34,7 @@ public sealed class MainTabsTests
     [Fact]
     public async Task Importing_user_data_keeps_the_open_tab()
     {
-        using var state = new AppState(new FakeSettingsStore(), new AppSettings { SelectedMainTab = MainTabs.Account });
+        using var state = new AppState(new FakeSettingsStore(), new AppSettings { SelectedMainTab = MainTabs.Account, SelectedCollection = "Astralaria" });
         using var goals = new GoalService(new FakeGoalStore());
         var transfer = new UserDataTransferService(state, goals, new ManualTime());
         var file = UserDataSerializer.Serialize(new AppSettings { SelectedMainTab = MainTabs.Masteries, SelectedLegendaryId = "30704" }, [], DateTimeOffset.UnixEpoch);
@@ -43,5 +44,6 @@ public sealed class MainTabsTests
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.Equal(MainTabs.Account, state.Settings.SelectedMainTab);
         Assert.Equal("30704", state.Settings.SelectedLegendaryId);
+        Assert.Equal("Astralaria", state.Settings.SelectedCollection);
     }
 }

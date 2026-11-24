@@ -92,10 +92,17 @@ public sealed class CollectionProgressService : IDisposable
         }
 
         var ids = _catalog.Collections.Select(c => c.Definition.AchievementId).ToList();
+        if (ids.Count == 0)
+        {
+            // The collections themselves are not known yet (offline at first start): storing "nothing done" would wipe
+            // out what is known. The next sync tries again.
+            return;
+        }
+
         AccountCollectionProgress progress;
         try
         {
-            var bits = ids.Count == 0 ? [] : await _api.GetAccountAchievementBitsAsync(apiKey, ids, cancellationToken).ConfigureAwait(false);
+            var bits = await _api.GetAccountAchievementBitsAsync(apiKey, ids, cancellationToken).ConfigureAwait(false);
             progress = new AccountCollectionProgress(_time.GetUtcNow(), bits);
         }
         catch (Gw2ApiException ex)

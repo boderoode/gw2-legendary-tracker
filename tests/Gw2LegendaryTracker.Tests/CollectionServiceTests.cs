@@ -357,3 +357,84 @@ public sealed class CollectionPresenterTests
         Assert.Equal("Testvallei · jouw markering", CollectionPresenter.WhereText(smeden.Location));
     }
 }
+
+public sealed class CollectionSyncTests
+{
+    private static async Task<(Gw2LegendaryTracker.Core.Sync.SyncService Sync, CollectionProgressService Collections, FakeApiClient Api, Gw2LegendaryTracker.Core.State.AppState State, TempDatabase Temp)> Create(bool withKey = true)
+    {
+        var temp = new TempDatabase();
+        await temp.Database.MigrateAsync();
+        var api = new FakeApiClient { Token = new Gw2TokenInfo("id", "key", [.. ApiPermissions.Required, ApiPermissions.Progression]) };
+        api.AchievementCategories.Add(new AchievementCategory(114, "Legendary Weapons", [2571]));
+        api.AchievementDefinitions.Add(new CollectionDefinition(2571, "Test I: A", "", false, [new(0, 1, null)]));
+        api.AchievementBits.Add(new AccountAchievementBits(2571, false, [0]));
+        var store = new SqliteCollectionStore(temp.Database);
+        var collections = new CollectionProgressService(api, store, new CollectionCatalog(api, store, new FakeWikiClient([])));
+        var state = new Gw2LegendaryTracker.Core.State.AppState(new FakeSettingsStore(), new Gw2LegendaryTracker.Core.Settings.AppSettings());
+        var sync = new Gw2LegendaryTracker.Core.Sync.SyncService(
+            api, new FakeApiKeyStore { Key = withKey ? TestData.Key : null }, new FakeSnapshotStore(), state, new Gw2LegendaryTracker.Core.Inventory.InventoryProvider(), collections: collections);
+        return (sync, collections, api, state, temp);
+    }
+
+    [Fact]
+    public async Task A_sync_also_fetches_the_done_collection_steps()
+    {
+        var (sync, collections, _, state, temp) = await Create();
+        using var _ = temp;
+        using var __ = collections;
+        using var ___ = state;
+
+        await sync.SyncAsync();
+
+        Assert.Equal(Gw2LegendaryTracker.Core.State.SyncPhase.Succeeded, state.SyncStatus.Phase);
+        Assert.Equal([0], collections.Progress!.Of(2571)!.Bits);
+    }
+
+    [Fact]
+    public async Task A_failing_collection_fetch_never_fails_the_sync()
+    {
+        var (sync, collections, api, state, temp) = await Create();
+        using var _ = temp;
+        using var __ = collections;
+        using var ___ = state;
+        await sync.SyncAsync();
+        api.CollectionFailure = new Gw2ApiException(Gw2ApiErrorKind.ServerError, "storing");
+
+        await sync.SyncAsync();
+
+        Assert.Equal(Gw2LegendaryTracker.Core.State.SyncPhase.Succeeded, state.SyncStatus.Phase);
+        Assert.Equal(CollectionSyncState.Failed, collections.Status.State);
+        Assert.Equal([0], collections.Progress!.Of(2571)!.Bits);
+    }
+
+    [Fact]
+    public async Task Without_known_collections_the_stored_progress_is_never_wiped()
+    {
+        var (sync, collections, api, state, temp) = await Create();
+        using var _ = temp;
+        using var __ = collections;
+        using var ___ = state;
+        var store = new SqliteCollectionStore(temp.Database);
+        await store.SaveProgressAsync(new AccountCollectionProgress(DateTimeOffset.UnixEpoch, [new(2571, false, [0])]));
+        api.CollectionFailure = new Gw2ApiException(Gw2ApiErrorKind.Offline, "offline");
+
+        await sync.SyncAsync();
+
+        Assert.Equal([0], (await store.LoadProgressAsync())!.Of(2571)!.Bits);
+        Assert.Empty(api.AchievementBitRequests);
+    }
+
+    [Fact]
+    public async Task Refreshing_only_the_collections_needs_a_key()
+    {
+        var (sync, collections, api, state, temp) = await Create(withKey: false);
+        using var _ = temp;
+        using var __ = collections;
+        using var ___ = state;
+
+        await sync.RefreshCollectionsAsync();
+
+        Assert.Empty(api.AchievementBitRequests);
+        Assert.Equal(CollectionSyncState.Never, collections.Status.State);
+    }
+}
