@@ -12,7 +12,7 @@ public enum GameLinkState
 }
 
 /// <summary>
-/// Where the player is, as Guild Wars 2 shares it through MumbleLink (read only; nothing is sent to the game).
+/// Where the player is, as Guild Wars 2 shares it through MumbleLink (the app only reads it; nothing is sent to the game).
 /// </summary>
 /// <param name="ContinentX">Continent coordinates, the same as <c>/v2/continents</c> and the wiki use.</param>
 /// <param name="XMeters">The map's own space in meters (x east, z north), as marker packs and own marks store it.</param>

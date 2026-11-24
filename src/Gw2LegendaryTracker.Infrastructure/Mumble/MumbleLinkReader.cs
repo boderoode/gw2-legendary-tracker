@@ -12,6 +12,9 @@ namespace Gw2LegendaryTracker.Infrastructure.Mumble;
 /// </summary>
 public static class MumbleLinkLayout
 {
+    /// <summary>The name of the shared memory the game writes to (it can be changed with the game's <c>-mumble</c> argument).</summary>
+    public const string MapName = "MumbleLink";
+
     public const int Size = 5460;
     public const int Tick = 4;
     public const int AvatarPosition = 8;
@@ -59,9 +62,10 @@ public static class MumbleLinkLayout
 }
 
 /// <summary>
-/// Reads the player's position from the MumbleLink shared memory that Guild Wars 2 publishes for voice-chat and overlay
-/// tools. Read only: nothing is written to it and nothing is sent to the game. A position that has not changed tick for
-/// a while counts as stale (loading screen, character select, or the game was closed).
+/// Reads the player's position from the MumbleLink shared memory that Guild Wars 2 fills for voice-chat and overlay
+/// tools. Like Blish HUD and TacO it creates that (empty) shared memory when no other program has; the game then writes
+/// its position into it. This app only reads: it writes nothing into it and sends nothing to the game. A position that
+/// has not changed tick for a while counts as stale (loading screen, character select, or the game was closed).
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class MumbleLinkReader : IGameLink, IDisposable
@@ -117,13 +121,17 @@ public sealed class MumbleLinkReader : IGameLink, IDisposable
 
         try
         {
-            _file = MemoryMappedFile.OpenExisting("MumbleLink", MemoryMappedFileRights.Read);
+            // The game does not create the shared memory itself: it fills it once a program has made it, as Blish HUD,
+            // TacO and Mumble do. Make it when it is not there yet; this app itself only reads from it.
+            _file = MemoryMappedFile.CreateOrOpen(MumbleLinkLayout.MapName, MumbleLinkLayout.Size, MemoryMappedFileAccess.ReadWrite);
             _view = _file.CreateViewAccessor(0, MumbleLinkLayout.Size, MemoryMappedFileAccess.Read);
             return true;
         }
-        catch (Exception ex) when (ex is FileNotFoundException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The game (or another MumbleLink program) has not created the shared memory yet.
+            // Another program made it with other rights, or Windows refused: there is no position until that changes.
+            _view?.Dispose();
+            _view = null;
             _file?.Dispose();
             _file = null;
             return false;

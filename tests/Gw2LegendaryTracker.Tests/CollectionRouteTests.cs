@@ -200,7 +200,7 @@ public sealed class CompassPresenterTests
     }
 
     [Theory]
-    [InlineData(GameLinkState.NotRunning, "Start Guild Wars 2 voor het kompas.")]
+    [InlineData(GameLinkState.NotRunning, "Start Guild Wars 2 en ga een map in voor het kompas.")]
     [InlineData(GameLinkState.Stale, "Het spel geeft nu geen positie door (laadscherm of karakterkeuze).")]
     public void Without_a_live_game_it_says_where_to_go(GameLinkState state, string detail)
     {

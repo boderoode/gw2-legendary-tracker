@@ -37,7 +37,7 @@ public static class CompassPresenter
         switch (link.State)
         {
             case GameLinkState.NotRunning:
-                return new CompassView(null, $"Ga naar {target.MapName}", "Start Guild Wars 2 voor het kompas.");
+                return new CompassView(null, $"Ga naar {target.MapName}", "Start Guild Wars 2 en ga een map in voor het kompas.");
             case GameLinkState.Stale:
                 return new CompassView(null, $"Ga naar {target.MapName}", "Het spel geeft nu geen positie door (laadscherm of karakterkeuze).");
         }
