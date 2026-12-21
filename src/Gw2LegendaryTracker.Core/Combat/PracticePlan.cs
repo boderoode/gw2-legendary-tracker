@@ -98,6 +98,30 @@ public sealed class PracticeClock
     public bool Playing { get; private set; }
     public bool Follow { get; set; }
     public bool WaitingForWeapon { get; set; }
+    private bool _checkRecharge = true;
+    private long? _lastRecharge;
+    public bool WaitingForRecharge => _lastRecharge.HasValue;
+
+    // Only a timer already present on entry should block a cue. A new timer
+    // appearing mid-cue can be evidence that the player just used the skill.
+    public void ObserveRecharge(bool cooling, long now)
+    {
+        if (!Playing || Follow || WaitingForWeapon)
+        {
+            ResetRecharge();
+            return;
+        }
+        if (!_checkRecharge && !WaitingForRecharge) return;
+        if (WaitingForRecharge) _last = Math.Max(_last, now);
+        _checkRecharge = false;
+        _lastRecharge = cooling ? now : null;
+    }
+
+    private void ResetRecharge()
+    {
+        _checkRecharge = true;
+        _lastRecharge = null;
+    }
     public bool Finished { get; private set; }
     public int? Next => Index < Last ? Index + 1 : Loop ? First : null;
 
@@ -116,6 +140,7 @@ public sealed class PracticeClock
 
     public void Seek(int position, long now)
     {
+        ResetRecharge();
         Index = Math.Clamp(position, First, Last);
         _elapsed = _offsets[Index - First];
         _last = now;
@@ -131,6 +156,7 @@ public sealed class PracticeClock
 
     public void Play(long now)
     {
+        ResetRecharge();
         if (Finished) Seek(First, now);
         _last = now;
         Playing = true;
@@ -139,6 +165,7 @@ public sealed class PracticeClock
     public void Pause(long now)
     {
         Tick(now);
+        ResetRecharge();
         Playing = false;
     }
 
@@ -157,6 +184,12 @@ public sealed class PracticeClock
     {
         if (Follow || !Playing || now <= _last) return;
         if (WaitingForWeapon) { _last = now; return; }
+        if (_lastRecharge is long seen)
+        {
+            _last = Math.Max(_last, Math.Min(now, seen + HudCooldowns.LifetimeMs));
+            if (now <= seen + HudCooldowns.LifetimeMs) return;
+            _lastRecharge = null;
+        }
         _elapsed += (now - _last) * Speed;
         _last = now;
         if (_elapsed >= _period && !Loop)
@@ -166,8 +199,11 @@ public sealed class PracticeClock
             Finished = true;
             return;
         }
+        var wrapped = _elapsed >= _period;
         _elapsed %= _period;
         var index = Array.BinarySearch(_offsets, _elapsed);
+        var previous = Index;
         Index = First + (index < 0 ? ~index - 1 : index);
+        if (wrapped || previous != Index) ResetRecharge();
     }
 }

@@ -35,8 +35,16 @@ public partial class PracticeWindow
     private void InitHud()
     {
         HudEnabled.IsChecked = _library.AutoHud;
+        WaitForRecharge.IsChecked = _library.WaitForRecharge;
         _hudTimer.Tick += ReadHud;
         Loaded += (_, _) => StartHud();
+    }
+
+    private void ToggleRecharge(object sender, RoutedEventArgs e)
+    {
+        _library.WaitForRecharge = WaitForRecharge.IsChecked == true;
+        SaveLocal();
+        Display();
     }
 
     private void StartHud()

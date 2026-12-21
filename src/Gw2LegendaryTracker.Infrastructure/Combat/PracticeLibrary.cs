@@ -45,6 +45,7 @@ public sealed partial class PracticeLibrary
     public Dictionary<string, TrialRating> Ratings { get; init; } = [];
     public string? Favorite { get; set; }
     public bool AutoHud { get; set; } = true;
+    public bool WaitForRecharge { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore]
     public EquippedBuild? Equipped { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]

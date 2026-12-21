@@ -89,12 +89,13 @@ public partial class PracticeStrip : Window
         else
             State.Text = mode + (canAdvance ? "  ·  Ctrl+Alt+N" : "  ·  Step");
     }
-    internal void ShowCooldown(decimal? current, decimal? next)
+    internal void ShowCooldown(decimal? current, decimal? next, bool waiting)
     {
         var active = current.HasValue || next.HasValue;
         CurrentButton.Background = current.HasValue ? System.Windows.Media.Brushes.Orange : System.Windows.Media.Brushes.Aquamarine;
         State.Foreground = active ? System.Windows.Media.Brushes.Orange : System.Windows.Media.Brushes.Aquamarine;
-        if (active) State.Text = (current.HasValue ? $"CD {current:0.#}s  " : "") +
+        if (waiting) State.Text = $"WAIT · CD {current:0.#}s";
+        else if (active) State.Text = (current.HasValue ? $"CD {current:0.#}s  " : "") +
             (next.HasValue ? $"NEXT {next:0.#}s" : "");
     }
     private void HideStrip(object sender, RoutedEventArgs e) => Close();

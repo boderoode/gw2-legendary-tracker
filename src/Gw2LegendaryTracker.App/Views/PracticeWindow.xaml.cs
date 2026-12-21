@@ -342,9 +342,10 @@ public partial class PracticeWindow : Window
     {
         if (_clock == null) return;
         var old = _clock.Index;
+        var waiting = _clock.WaitingForRecharge;
         _clock.Tick(Now);
         if (!_clock.Playing) _timer.Stop();
-        if (!_clock.Playing || old != _clock.Index) Display();
+        if (!_clock.Playing || old != _clock.Index || waiting != _clock.WaitingForRecharge) Display();
     }
 
     private void Display()
@@ -361,6 +362,8 @@ public partial class PracticeWindow : Window
         var hint = WeaponHint(current);
         var nextHint = WeaponHint(next);
         _clock.WaitingForWeapon = hint != null;
+        _clock.ObserveRecharge(_library.WaitForRecharge && cd.HasValue && !current.Auto &&
+            current.Slot is not ("Swap" or "Conditional"), Now);
         NowKey.Text = hint == null ? Key(current) : "—";
         HighlightProfession(current, next);
         Current.Text = hint ?? current.Name;
@@ -371,12 +374,13 @@ public partial class PracticeWindow : Window
         NextHeading.Foreground = nextCd.HasValue ? Cooling : NextSlot;
         NextHeading.Text = nextCd.HasValue ? $"UP NEXT   ·   HUD {nextCd:0.#}s" :
             next != null && _layout != null ? "UP NEXT   ·   HUD —" : "UP NEXT";
-        var state = _clock.Follow ? FollowLabel() : _clock.Playing ? "TIMED" : _clock.Finished ? "DONE" : "PAUSED";
+        var state = _clock.Follow ? FollowLabel() : _clock.WaitingForRecharge ? "WAIT · CD" :
+            _clock.Playing ? "TIMED" : _clock.Finished ? "DONE" : "PAUSED";
         Counter.Text = $"{state}   ·   {index + 1} / {_steps.Length}" +
             (cd.HasValue ? $"   ·   HUD {cd:0.#}s" : _layout != null ? "   ·   HUD —" : "");
         Play.Content = _clock.Playing ? "Pause" : _clock.Finished ? "Replay" : "Start";
         _strip?.ShowCue(NowKey.Text, Current.Text, NextKey.Text, _clock.Playing);
-        _strip?.ShowCooldown(cd, nextCd);
+        _strip?.ShowCooldown(cd, nextCd, _clock.WaitingForRecharge);
         if (_clock.Follow) _strip?.ShowFollow(FollowLabel(compact: true), _canAdvance);
         if (hint != null)
         {

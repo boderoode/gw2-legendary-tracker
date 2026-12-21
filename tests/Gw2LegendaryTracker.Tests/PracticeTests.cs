@@ -7,6 +7,49 @@ namespace Gw2LegendaryTracker.Tests;
 public sealed class PracticeTests
 {
     [Fact]
+    public void Timed_cue_waits_for_existing_recharge_and_ignores_a_fresh_cast()
+    {
+        var clock = new PracticeClock([new(1, "A", 0), new(2, "B", 300)], 0, 1, 200);
+        clock.Play(0);
+        clock.ObserveRecharge(true, 0);
+        clock.Tick(600);
+        clock.ObserveRecharge(true, 600);
+        clock.Tick(1200);
+        Assert.True(clock.WaitingForRecharge);
+        Assert.Equal(0, clock.Index);
+        clock.ObserveRecharge(false, 1300);
+        clock.ObserveRecharge(true, 1400);
+        clock.Tick(1599);
+        Assert.Equal(0, clock.Index);
+        clock.Tick(1600);
+        Assert.Equal(1, clock.Index);
+        clock.ObserveRecharge(true, 1600);
+        Assert.True(clock.WaitingForRecharge);
+        clock.Tick(1600 + HudCooldowns.LifetimeMs + 200);
+        Assert.True(clock.Finished);
+        Assert.False(clock.WaitingForRecharge);
+    }
+
+    [Fact]
+    public void Seeking_pausing_and_follow_mode_clear_recharge_waits()
+    {
+        var clock = new PracticeClock([new(1, "A", 0), new(2, "B", 300)], 0, 1, 200);
+        clock.Play(0);
+        clock.ObserveRecharge(true, 0);
+        clock.Seek(1, 100);
+        Assert.False(clock.WaitingForRecharge);
+        clock.ObserveRecharge(true, 100);
+        clock.Pause(200);
+        Assert.False(clock.WaitingForRecharge);
+        clock.Follow = true;
+        clock.Play(300);
+        clock.ObserveRecharge(true, 300);
+        Assert.False(clock.WaitingForRecharge);
+        clock.Advance(400);
+        Assert.True(clock.Finished);
+    }
+
+    [Fact]
     public void Pause_speed_seek_and_loop_preserve_the_selected_interval()
     {
         var plan = PracticePlan.Manual("Drill", "F1 | Start | 900\nCtrl+Q | Burst | 700\n4 | End | 300");

@@ -106,6 +106,9 @@
         </Expander.Header>
         <StackPanel>
          <CheckBox x:Name="HudEnabled" Content="Read visible timers and key labels automatically" Click="ToggleHud" Margin="0,5"/>
+         <CheckBox x:Name="WaitForRecharge" Content="Wait for cooldowns in timed practice" Click="ToggleRecharge" Margin="0,5"
+                   IsEnabled="{Binding IsChecked, ElementName=HudEnabled}"
+                   ToolTip="Wait only if a cooldown is visible when the step starts. Turn off for skills with charges."/>
          <TextBlock x:Name="HudStatus" TextWrapping="Wrap" Foreground="#BFB5FF" Margin="0,3,6,5"/>
          <TextBlock Style="{StaticResource Label}" Text="GW2 must show recharge numbers. The visible slot can change with kits and weapon swaps. Only the lower center of GW2 is read. No images are saved." Margin="0,4"/>
         </StackPanel>
