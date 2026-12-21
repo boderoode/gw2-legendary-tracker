@@ -17,7 +17,14 @@ VersionInfoVersion={#AppVersion}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 DefaultDirName={autopf}\{#AppName}
+; Keep the destination editable on upgrades, with the current folder preselected.
+DisableWelcomePage=no
+DisableDirPage=no
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
+DisableReadyPage=no
+AlwaysShowDirOnReadyPage=yes
+DisableFinishedPage=no
 OutputBaseFilename=Gw2LegendaryTracker-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
@@ -33,6 +40,10 @@ CloseApplications=yes
 Name: "dutch"; MessagesFile: "compiler:Languages\Dutch.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+dutch.OpenNexus=Installatiehandleiding voor Nexus en ArcDPS openen in de browser
+english.OpenNexus=Open the Nexus and ArcDPS installation guide in the browser
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -44,7 +55,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "https://raidcore.gg/gw2/guides/tools/nexus/installation"; Description: "Optional - open Nexus setup for managed ArcDPS installation and updates"; Flags: shellexec nowait postinstall unchecked skipifsilent
+Filename: "https://raidcore.gg/gw2/guides/tools/nexus/installation"; Description: "{cm:OpenNexus}"; Flags: shellexec nowait postinstall unchecked skipifsilent
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
