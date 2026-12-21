@@ -43,6 +43,7 @@ public sealed partial class PracticeLibrary
         // Antiquary artifacts have inconsistent slots in v2/skills. Offensive and defensive draws use separate keys.
         return step.Id switch
         {
+            44364 or 68647 or 41380 => 1, // Justice and its stow action, including unlabelled casts
             76550 or 76582 or 76591 or 76633 or 76900 or 77192 or 77277 or 77288 => 2,
             76601 or 76674 or 76702 or 76733 or 76800 or 76816 or 76895 => 3,
             76642 or 76651 => 5,

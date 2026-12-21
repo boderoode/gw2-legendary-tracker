@@ -16,6 +16,10 @@ The helper checks the character’s [active equipment tab](https://wiki.guildwar
 
 On Firebrand with Axe/Torch and no pistol in either set, the exercise skips pistol casts, their delays and unnecessary swaps. Tome chapters and utility actions stay in the sequence. Unlocking a weapon alone does not add its skills. Equipping it allows compatible steps to return without another import. **Adapted practice** keeps the original order of the remaining steps. It is not a new benchmark. Saved imports and manual sequences stay intact.
 
+During playback the helper requests a HUD scan every 80 ms. A scan still in progress skips the next request. The key label stays above the utility row while the outlines move between skills. Dragging the strip keeps it in place until you reopen it.
+
+On Firebrand, Tome of Justice replaces slots 1–5 with chapters. The helper uses the recorded chapter IDs even when the import omits slot names. It checks the visible bar before marking a chapter and clears previous cooldown readings when the bar changes. After stowing, it waits for the weapon icons to return.
+
 ### Live cooldowns
 
 Select an imported plan and return to GW2. Detection runs by default. The helper locates the skill bar in the lower center of the foreground game window. No preset or mouse selection is needed. [MumbleLink](https://wiki.guildwars2.com/wiki/API:Mumble) supplies profession and specialization when available. Opening the world map or playing a known different specialization suspends readings. Use the **Live cooldowns** checkbox to disable automatic reading.

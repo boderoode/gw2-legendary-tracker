@@ -37,7 +37,7 @@ public partial class PracticeStrip : Window
             _foreground = area.Foreground;
             return;
         }
-        if (_dragged && _game == 0) return;
+        if (_dragged) return;
         var scale = System.Windows.Media.VisualTreeHelper.GetDpi(this);
         var width = (int)Math.Ceiling(ActualWidth * scale.DpiScaleX);
         var height = (int)Math.Ceiling(ActualHeight * scale.DpiScaleY);

@@ -11,6 +11,46 @@ namespace Gw2LegendaryTracker.Tests;
 public sealed class AutoHudTests
 {
     [Fact]
+    public void Justice_chapters_use_the_replacement_bar_even_without_imported_slot_names()
+    {
+        var library = new PracticeLibrary();
+        var plan = new PracticePlan("Firebrand", "Report", [], []);
+        var weapon = new WeaponBar("Axe", "Torch");
+        var tome = WeaponBar.Resolve([new(WeaponBar.Justice, 2, 40635, .9, .3),
+            new(WeaponBar.Justice, 5, 42898, .9, .3)]);
+        Assert.Equal(WeaponBar.Justice, tome.Main);
+        Assert.Equal("F1", library.Key(plan, new(44364, "Open", 0)));
+        Assert.Equal("F1", library.HudSlot(plan, new(68647, "Open", 0)));
+        Assert.Equal("F1", library.Key(plan, new(41380, "Stow", 0)));
+        int[] chapters = [41258, 40635, 42449, 40015, 42898];
+        for (var i = 0; i < chapters.Length; i++)
+        {
+            var step = new PracticeStep(chapters[i], "Chapter", 0);
+            var slot = "12345"[i].ToString();
+            Assert.NotNull(weapon.Requirement(step));
+            Assert.NotNull(tome.ConfirmWith(weapon).Requirement(step));
+            Assert.Null(tome.ConfirmWith(tome).Requirement(step));
+            Assert.Equal(slot, library.HudSlot(plan, step));
+            library.HudKeys[slot] = "Shift+" + slot;
+            var layout = new HudLayout(55, [new(slot, 100, 50, 52)]);
+            Assert.Equal("Shift+" + slot, library.Highlight(plan, layout, step, null)?.Key);
+        }
+        Assert.Equal("Stow tome", tome.Requirement(new(45047, "Axe", 0, "Weapon_1")));
+    }
+
+    [Fact]
+    public void Overlay_anchors_ignore_small_jitter_but_follow_new_positions_and_slot_changes()
+    {
+        var original = new HudLayout(55, [new("1", 100, 50, 52)]);
+        var jitter = new HudLayout(55.2, [new("1", 102, 49, 52)]);
+        Assert.Same(original, jitter.Stabilize(original));
+        var moved = new HudLayout(55, [new("1", 105, 50, 52)]);
+        Assert.Same(moved, moved.Stabilize(original));
+        var changed = new HudLayout(55, [new("F1", 100, 50, 52)]);
+        Assert.Same(changed, changed.Stabilize(original));
+    }
+
+    [Fact]
     public void Highlight_follows_visible_slot_even_when_physical_key_changes()
     {
         var library = new PracticeLibrary();

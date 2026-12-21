@@ -196,9 +196,10 @@ public partial class PracticeWindow
         Display();
     }
 
-    private static HudScan Scan(GameProfession? profession, HudDigitReader reader, double? previousPitch)
+    private static HudScan Scan(GameProfession? profession, HudDigitReader reader, double? previousPitch, GameLogRegion? previous)
     {
-        var client = GameLogRegion.Find();
+        // CanRead revalidates the foreground window, PID and bounds without enumerating processes.
+        var client = previous?.CanRead() == true ? previous : GameLogRegion.Find();
         if (client == null || (profession?.ProcessId > 0 && profession.ProcessId != client.ProcessId))
             return new(null, null, [], [], WeaponBar.Unknown);
         // The HUD is centered in client pixels. Infer spacing from the actual dividers, not the monitor resolution.
@@ -287,7 +288,10 @@ public partial class PracticeWindow
                 ApplyWeapons();
                 ClearHud("Detecting skill bar…");
             }
-            _hudTimer.Interval = TimeSpan.FromMilliseconds(950);
+            var inactive = Training.Visibility != Visibility.Visible || _plan == null || _busy ||
+                profession?.MapOpen == true || profession?.Mounted == true ||
+                profession?.Matches(_plan?.Guide) == false || _plan?.Source == "Manual";
+            _hudTimer.Interval = TimeSpan.FromMilliseconds(inactive ? 500 : _clock?.Playing == true ? 80 : 240);
             if (Training.Visibility != Visibility.Visible || _plan == null || _busy)
             {
                 ClearHud("Waiting for practice.");
@@ -307,12 +311,12 @@ public partial class PracticeWindow
                 _ = RefreshWeaponsAsync(character, _profileVersion);
                 if (profession?.Matches(_plan.Guide) == true) _ = RefreshBuildAsync(character, _profileVersion);
             }
-            _hudTimer.Interval = TimeSpan.FromMilliseconds(_clock is { Playing: true, Follow: true } ? 165 : 240);
             _digitReader ??= new HudDigitReader();
             var now = Now;
             var plan = _plan;
             var pitch = _layout?.Pitch;
-            var scan = await Task.Run(() => Scan(profession, _digitReader, pitch));
+            var previousArea = _area;
+            var scan = await Task.Run(() => Scan(profession, _digitReader, pitch, previousArea));
             if (_closed || generation != _hudGeneration || !ReferenceEquals(plan, _plan) ||
                 Training.Visibility != Visibility.Visible || _busy) return;
             if (scan.Area == null || !scan.Area.CanRead() || Now - now > HudCooldowns.LifetimeMs)
@@ -336,8 +340,9 @@ public partial class PracticeWindow
                 ResetFollow();
                 _candidates.Clear();
             }
+            _layout = _area?.Window == scan.Area.Window && _area.Client == scan.Area.Client && _area.Crop == scan.Area.Crop
+                ? scan.Layout.Stabilize(_layout) : scan.Layout;
             _area = scan.Area;
-            _layout = scan.Layout;
             if (_stableFrames == 0) ShowWeapons();
             _stableFrames = Math.Min(3, _stableFrames + 1);
             var detected = scan.Weapons.ConfirmWith(_priorWeapons);

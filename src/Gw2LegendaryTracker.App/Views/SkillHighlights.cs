@@ -21,12 +21,12 @@ internal sealed partial class SkillHighlights : Window
     private readonly Border _current = Ring(3);
     private readonly Border _next = Ring(2);
     private readonly TextBlock _key = new() { Foreground = Ink, FontSize = 14, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly Border _tag = new() { CornerRadius = new(4), Padding = new(5, 1, 5, 1) };
+    private readonly Border _tag = new() { CornerRadius = new(4), Padding = new(5, 1, 5, 1), Width = 112, Height = 22 };
     private readonly TextBlock _title = new() { FontWeight = FontWeights.Bold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _body = new() { Foreground = Brushes.White, FontSize = 13, TextWrapping = TextWrapping.Wrap,
         TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 68 };
     private readonly Border _tooltip = new() { Background = Ink, CornerRadius = new(6), Padding = new(10, 7, 10, 7),
-        BorderThickness = new(1), Visibility = Visibility.Collapsed, MaxWidth = 350 };
+        BorderThickness = new(1), Visibility = Visibility.Collapsed, Width = 350 };
     private readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(65) };
     private GameLogRegion? _area;
     private SkillCue? _now, _after, _shown;
@@ -51,6 +51,7 @@ internal sealed partial class SkillHighlights : Window
         Width = Height = 1;
         Title = "Tyria · Skill highlights";
         _tag.Child = _key;
+        _key.TextAlignment = TextAlignment.Center;
         _tooltip.Child = new StackPanel { Children = { _title, _body } };
         _canvas.Children.Add(_next);
         _canvas.Children.Add(_current);
@@ -88,11 +89,18 @@ internal sealed partial class SkillHighlights : Window
     internal void Present(GameLogRegion area, SkillCue? now, SkillCue? after)
     {
         if (now == null && after == null || !area.CanRead()) { Clear(); return; }
+        var upcoming = now?.Icon == after?.Icon ? null : after;
+        if (_area == area && IsVisible && _now == now && _after == upcoming) return;
         if (_area != area || !IsVisible)
         {
             _area = area;
             _canvas.Width = area.Crop.Width;
             _canvas.Height = area.Crop.Height + Headroom;
+            // Pin the readout above the utility row. Only the rings track skill slots.
+            Canvas.SetLeft(_tag, Math.Round(_canvas.Width * .75 - _tag.Width / 2));
+            Canvas.SetTop(_tag, Headroom);
+            Canvas.SetLeft(_tooltip, Math.Round((_canvas.Width - _tooltip.Width) / 2));
+            Canvas.SetTop(_tooltip, 0);
             if (!IsVisible) Show();
             if (!NativeMethods.SetWindowPos(_handle, NativeMethods.HwndTopmost,
                 area.Client.X + area.Crop.X, area.Client.Y + area.Crop.Y - Headroom,
@@ -104,7 +112,7 @@ internal sealed partial class SkillHighlights : Window
             _hover.Start();
         }
         _now = now;
-        _after = now?.Icon == after?.Icon ? null : after;
+        _after = upcoming;
         Place(_current, _now, Mint);
         Place(_next, _after, Violet);
         _tag.Visibility = now == null ? Visibility.Collapsed : Visibility.Visible;
@@ -112,11 +120,6 @@ internal sealed partial class SkillHighlights : Window
         {
             _tag.Background = now.Seconds.HasValue ? Amber : Mint;
             _key.Text = now.Seconds is decimal seconds ? $"{now.Key} · {seconds:0.#}s" : now.Key;
-            _tag.MaxWidth = Math.Min(146, _canvas.Width);
-            _tag.Measure(new Size(_tag.MaxWidth, 32));
-            Canvas.SetLeft(_tag, Math.Clamp(now.Icon.X + (now.Icon.Size - _tag.DesiredSize.Width) / 2,
-                0, _canvas.Width - _tag.DesiredSize.Width));
-            Canvas.SetTop(_tag, Headroom + now.Icon.Y - _tag.DesiredSize.Height - 3);
         }
         CheckPointer();
     }
@@ -153,9 +156,5 @@ internal sealed partial class SkillHighlights : Window
         _title.Foreground = _tooltip.BorderBrush = hit.Seconds.HasValue ? Amber : hit == _now ? Mint : Violet;
         _title.Text = $"{(hit == _now ? "NOW" : "NEXT")}   {hit.Key}   ·   {hit.Name}";
         _body.Text = hit.Tip;
-        _tooltip.Measure(new Size(350, Headroom));
-        Canvas.SetLeft(_tooltip, Math.Clamp(hit.Icon.X + (hit.Icon.Size - _tooltip.DesiredSize.Width) / 2,
-            0, _canvas.Width - _tooltip.DesiredSize.Width));
-        Canvas.SetTop(_tooltip, 0);
     }
 }

@@ -5,6 +5,21 @@ public sealed record HudIcon(string Slot, int X, int Y, int Size);
 /// <summary>Locate the two five-icon rows from their dark dividers, independent of resolution.</summary>
 public sealed record HudLayout(double Pitch, IReadOnlyList<HudIcon> Icons)
 {
+    // Keep a fixed anchor across minor divider noise. Never reuse missing slots.
+    public HudLayout Stabilize(HudLayout? previous)
+    {
+        if (previous == null || Math.Abs(Pitch - previous.Pitch) > 1 || Icons.Count != previous.Icons.Count)
+            return this;
+        for (var i = 0; i < Icons.Count; i++)
+        {
+            var a = Icons[i];
+            var b = previous.Icons[i];
+            if (a.Slot != b.Slot || Math.Abs(a.X - b.X) > 3 || Math.Abs(a.Y - b.Y) > 3 ||
+                Math.Abs(a.Size - b.Size) > 1) return this;
+        }
+        return previous;
+    }
+
     public static HudLayout? Find(byte[] luminance, int width, int height, int maxProfessionSlots)
     {
         ArgumentNullException.ThrowIfNull(luminance);

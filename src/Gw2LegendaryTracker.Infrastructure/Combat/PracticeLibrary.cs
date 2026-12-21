@@ -83,7 +83,8 @@ public sealed partial class PracticeLibrary
         if (profession > 0) return SlotKey($"F{profession}", ProfessionKeys[profession - 1]);
         if (MorphNames.ContainsKey(step.Id)) return "";
         var index = UtilityIndex(plan, step);
-        return SlotKey(HudSlot(plan, step), index >= 0 ? UtilityKeys[index] : step.DefaultKey);
+        var slot = HudSlot(plan, step);
+        return SlotKey(slot, index >= 0 ? UtilityKeys[index] : slot.Length > 0 ? slot : step.DefaultKey);
     }
 
     public int UtilityIndex(PracticePlan plan, PracticeStep step)
@@ -106,6 +107,9 @@ public sealed partial class PracticeLibrary
         if (profession > 0) return $"F{profession}";
         var utility = UtilityIndex(plan, step);
         if (utility >= 0) return (7 + utility).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // Reports can omit the slot for chapters. The visible bar still has to match.
+        if (WeaponIndex.ForSkill(step.Id) is { Weapon: WeaponBar.Justice } chapter)
+            return chapter.Slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return step.Slot is "Heal" or "Elite" or "Weapon_1" or "Weapon_2" or "Weapon_3" or "Weapon_4" or "Weapon_5"
             ? step.DefaultKey : "";
     }

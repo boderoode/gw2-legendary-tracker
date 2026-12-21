@@ -332,6 +332,7 @@ public partial class PracticeWindow : Window
             ResetFollow();
             if (!_clock.Follow) _timer.Start();
             Display();
+            if (_hudTimer.IsEnabled) ReadHud(null, EventArgs.Empty);
         }
         // Equipment refreshes can resume playback internally without a user action.
         if (_strip != null && !ReferenceEquals(sender, this))
