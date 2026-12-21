@@ -12,7 +12,9 @@ Expand **Why this skill?** to pause at a cast. The lesson uses saved [skill data
 
 ### Equipped weapons
 
-The helper checks the character’s [active equipment tab](https://wiki.guildwars2.com/wiki/API%3A2/characters/%3Aid/equipmenttabs) once per minute with the saved account key. It uses both land sets, including [shared main-hand or off-hand slots](https://wiki.guildwars2.com/wiki/Weapon_swap). **Visible weapons** means only the confirmed on-screen pair is being used because the equipment data is missing or disagrees with the visible bar. **Last known weapons** keeps the exercise available when the game stops updating.
+The helper checks the character’s [active equipment tab](https://wiki.guildwars2.com/wiki/API%3A2/characters/%3Aid/equipmenttabs) once per minute with the saved account key. It uses both land sets, including [shared main-hand or off-hand slots](https://wiki.guildwars2.com/wiki/Weapon_swap). **Visible weapons** means equipment data is unavailable and only the confirmed on-screen pair is being used. **Last known weapons** keeps the exercise available when the game stops updating.
+
+Open **Your keybinds → Equipped weapon skills · 1–5** to inspect both sets and their possible skills. Variants on the same slot share a line. The catalog maps skill IDs to slots even if the import lacks slot information. A visible icon can identify a set only when it distinguishes the sets. A shared dagger alone cannot identify the offhand. The helper still checks for a replacement bar such as Tome of Justice. If you change equipment templates, the list may take a minute to catch up.
 
 On Firebrand with Axe/Torch and no pistol in either set, the exercise skips pistol casts, their delays and unnecessary swaps. Tome chapters and utility actions stay in the sequence. Unlocking a weapon alone does not add its skills. Equipping it allows compatible steps to return without another import. **Adapted practice** keeps the original order of the remaining steps. It is not a new benchmark. Saved imports and manual sequences stay intact.
 

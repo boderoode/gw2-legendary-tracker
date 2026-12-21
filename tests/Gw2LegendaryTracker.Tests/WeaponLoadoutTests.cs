@@ -1,10 +1,48 @@
 using Gw2LegendaryTracker.Core.Combat;
+using Gw2LegendaryTracker.Infrastructure.Combat;
 using Gw2LegendaryTracker.Infrastructure.Gw2;
 
 namespace Gw2LegendaryTracker.Tests;
 
 public sealed class WeaponLoadoutTests
 {
+    [Fact]
+    public void Catalog_recovers_missing_slots_and_filters_other_professions()
+    {
+        var bar = new WeaponBar("Axe", "Torch");
+        var skills = WeaponIndex.ForBar("Guardian", bar).ToArray();
+        Assert.Equal([1, 2, 3, 4, 5], skills.Select(s => s.Slot).Distinct());
+        Assert.Contains(skills, s => s.Name == "Zealot's Fire" && s.Slot == 4);
+        var library = new PracticeLibrary();
+        var plan = new PracticePlan("Firebrand", "Report", [], []);
+        library.HudKeys["2"] = "M4";
+        var step = new PracticeStep(40624, "Skill #40624", 0);
+        Assert.Equal("2", library.HudSlot(plan, step));
+        Assert.Equal("M4", library.Key(plan, step));
+        Assert.Equal("Weapon_2", SkillLesson.ResolveSlot(step.Id, "Weapon_4"));
+        var other = WeaponIndex.ForBar("Warrior", bar).First();
+        var filtered = new WeaponLoadout(bar).Filter([step, new(other.Id, other.Name, 200)], "Guardian");
+        Assert.Equal(step, Assert.Single(filtered.Steps));
+    }
+
+    [Fact]
+    public void Equipment_disambiguates_dual_skills_and_preserves_unknown_sets_and_tomes()
+    {
+        var dd = new WeaponBar("Dagger", "Dagger");
+        var dp = new WeaponBar("Dagger", "Pistol");
+        var gear = new WeaponLoadout(dd, dp);
+        Assert.Equal(13006, Assert.Single(WeaponIndex.ForBar("Thief", dd), s => s.Slot == 3).Id);
+        Assert.Equal(13040, Assert.Single(WeaponIndex.ForBar("Thief", dp), s => s.Slot == 3).Id);
+        Assert.Equal(WeaponBar.Unknown, WeaponBar.Resolve([], gear));
+        Assert.Null(WeaponBar.Resolve([new("Dagger", 1, 13004, .94, .29)], gear).Off);
+        Assert.Equal(dp, WeaponBar.Resolve([new("Dagger", 3, 13040, .9, .18)], gear));
+        Assert.Equal(dd, WeaponBar.Resolve([new("Dagger", 3, 13006, .9, .18)], gear));
+        var guardian = new WeaponLoadout(new("Axe", "Torch"), new("Sword", "Shield"));
+        Assert.Equal(guardian.First, WeaponBar.Resolve([new("Torch", 4, 9104, .94, .24)], guardian));
+        Assert.Equal(WeaponBar.Justice, WeaponBar.Resolve([new(WeaponBar.Justice, 1, 41258, .92, .3),
+            new(WeaponBar.Justice, 2, 40635, .89, .2)], guardian).Main);
+    }
+
     [Fact]
     public void Axe_torch_keeps_shared_and_tome_steps_without_pistol_delays_or_swaps()
     {

@@ -66,6 +66,7 @@ public partial class PracticeWindow
             if (PracticeLibrary.MorphNames.ContainsKey(step.Id)) return "Choose F2–F4";
             var index = _library.UtilityIndex(_plan, step);
             if (index >= 0) return $"Utility {index + 1} · edit slot above";
+            if (WeaponIndex.Lookup(step.Id) is { } weapon) return $"{weapon.Weapon} · slot {weapon.Slot}";
             return step.Slot.Length == 0 ? "Set key" :
                 step.Slot.Replace('_', ' ') + (step.DefaultKey.Length > 0 ? " · suggested" : "");
         }

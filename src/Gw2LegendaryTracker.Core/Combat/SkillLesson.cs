@@ -31,13 +31,6 @@ public sealed record SkillLesson(string Description, string Facts, string? Field
         return "";
     }
 
-    public static string ResolveSlot(int id, string slot) => id switch
-    {
-        41258 => "Weapon_1",
-        40635 => "Weapon_2",
-        42449 => "Weapon_3",
-        40015 => "Weapon_4",
-        42898 or 71818 => "Weapon_5",
-        _ => slot
-    };
+    public static string ResolveSlot(int id, string slot) =>
+        WeaponIndex.Lookup(id) is { } skill ? $"Weapon_{skill.Slot}" : slot;
 }

@@ -22,9 +22,10 @@ public sealed record WeaponLoadout(WeaponBar First, WeaponBar? Second = null)
     public bool Includes(WeaponBar bar) => First == bar || Second == bar;
 
     // Bit mask of sets which can execute this step. A kit or tome temporarily replaces either set.
-    private int Compatible(PracticeStep step)
+    private int Compatible(PracticeStep step, string? profession)
     {
         if (step.Slot == "Swap") return 0;
+        if (profession != null && WeaponIndex.Lookup(step.Id) is { } skill && skill.Profession != profession) return 0;
         var target = WeaponIndex.ForSkill(step.Id);
         if (target == null) return step.Slot.StartsWith("Weapon_", StringComparison.Ordinal) ? 0 : 3;
         if (target.Value.Weapon == WeaponBar.Justice || WeaponBar.Kit(target.Value.Weapon)) return 3;
@@ -32,7 +33,7 @@ public sealed record WeaponLoadout(WeaponBar First, WeaponBar? Second = null)
             (Second != null && Second.Requirement(step) == null ? 2 : 0);
     }
 
-    public WeaponSequence Filter(IReadOnlyList<PracticeStep> steps)
+    public WeaponSequence Filter(IReadOnlyList<PracticeStep> steps, string? profession = null)
     {
         ArgumentNullException.ThrowIfNull(steps);
         var output = new List<PracticeStep>();
@@ -52,7 +53,7 @@ public sealed record WeaponLoadout(WeaponBar First, WeaponBar? Second = null)
         {
             var step = steps[i];
             if (step.Slot == "Swap") { pendingSwap = i; continue; }
-            var sets = Compatible(step);
+            var sets = Compatible(step, profession);
             if (sets == 0) continue;
             if ((possible & sets) == 0)
             {

@@ -207,8 +207,14 @@ public partial class PracticeWindow : Window
         _applied = CurrentWeapons();
         var baseSteps = _plan.Steps.Where(s => Autos.IsChecked == true || !s.Auto).ToArray();
         if (baseSteps.Length == 0) { Autos.IsChecked = true; baseSteps = _plan.Steps; }
-        var adapted = _applied?.Filter(baseSteps);
+        var adapted = _applied?.Filter(baseSteps, _profession?.Profession);
         _steps = adapted?.Steps ?? baseSteps;
+        if (_plan.Source != "Manual")
+            _steps = _steps.Select(s => WeaponIndex.Lookup(s.Id) is { } skill ? s with
+            {
+                Slot = $"Weapon_{skill.Slot}",
+                Name = s.Name.StartsWith("Skill #", StringComparison.Ordinal) ? skill.Name : s.Name
+            } : s).ToArray();
         _sourceIndices = adapted?.SourceIndices ?? Enumerable.Range(0, baseSteps.Length).ToArray();
         ShowWeapons();
         _changing = true;

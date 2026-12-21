@@ -91,9 +91,12 @@ foreach (var profession in s.GetProperty("professions").EnumerateArray())
     if (kits.ContainsKey(s.GetProperty("id").GetInt32()) && profession.GetString() != "Engineer") continue;
     var off = profession.GetString() == "Thief" ? Field(s,"dual_wield") : "";
     lines.Add(string.Join('\t', profession.ToString(), type, Field(s,"slot")[^1].ToString(),
-        Field(s,"id"), patterns[Field(s,"icon")], off is "" or "Nothing" or "None" ? "-" : off));
+        Field(s,"id"), patterns[Field(s,"icon")], off is "" or "None" ? "-" : off,
+        Field(s,"name").Replace('\t',' ').Replace('\n',' ').Replace('\r',' ')));
 }
+string[] chapters = ["Chapter 1: Searing Spell", "Chapter 2: Igniting Burst", "Chapter 3: Heated Rebuke",
+    "Chapter 4: Scorched Aftermath", "Epilogue: Ashes of the Just"];
 for (var i = 0; i < tome.Length; i++)
-    lines.Add($"Guardian\tTome of Justice\t{i + 1}\t{tome[i].Id}\t{patterns[wiki + tome[i].Path]}\t-");
+    lines.Add($"Guardian\tTome of Justice\t{i + 1}\t{tome[i].Id}\t{patterns[wiki + tome[i].Path]}\t-\t{chapters[i]}");
 Console.WriteLine($"{lines.Count} references from {icons.Length} icons");
 await File.WriteAllLinesAsync("src/Gw2LegendaryTracker.Core/Combat/WeaponIndex.tsv", lines);

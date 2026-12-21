@@ -25,13 +25,24 @@ public sealed record WeaponBar(string? Main, string? Off)
     internal static bool WholeBar(string type) => Kit(type) || type is "Greatsword" or "Hammer" or "Longbow" or
         "Shortbow" or "Rifle" or "Spear" or "Speargun" or "Staff" or "Trident" or Justice;
 
-    public static WeaponBar Resolve(IEnumerable<WeaponMatch> matches)
+    public static WeaponBar Resolve(IEnumerable<WeaponMatch> matches, WeaponLoadout? equipped = null)
     {
         ArgumentNullException.ThrowIfNull(matches);
         var votes = matches.Where(m => m.Reliable).DistinctBy(m => m.Slot).ToArray();
         var whole = votes.Where(m => WholeBar(m.Weapon)).GroupBy(m => m.Weapon).OrderByDescending(g => g.Count()).FirstOrDefault();
         if (whole != null && whole.Count() >= 2 && whole.Count() * 2 > votes.Length)
             return new(whole.Key, whole.Key);
+        // A reliable partial observation may uniquely identify an equipped pair.
+        // No votes or a common main hand cannot distinguish two sets.
+        if (equipped != null && votes.Length > 0)
+        {
+            bool Fits(WeaponBar set) => votes.All(v =>
+                (v.Slot <= 3 ? set.Main : set.Off) == v.Weapon &&
+                (WeaponIndex.RequiredOffhand(v.Skill) is not string off || off == (set.Off ?? "Nothing")));
+            var a = Fits(equipped.First);
+            var b = equipped.Second != null && Fits(equipped.Second);
+            if (a != b) return a ? equipped.First : equipped.Second!;
+        }
         string? Hand(bool off)
         {
             var group = votes.Where(m => (m.Slot > 3) == off).ToArray();
@@ -63,6 +74,7 @@ public sealed record WeaponBar(string? Main, string? Off)
         if (active == target.Value.Weapon)
         {
             var other = WeaponIndex.RequiredOffhand(step.Id);
+            if (other == "Nothing") return Off == null ? null : "Requires empty offhand";
             return other == null || Off == other ? null : Off == null ? $"Check offhand {other}" : $"Switch offhand to {other}";
         }
         if (active == null) return $"Check {target.Value.Weapon}";
@@ -74,14 +86,15 @@ public sealed record WeaponBar(string? Main, string? Off)
     }
 }
 
+public sealed record WeaponSkill(int Id, string Name, string Profession, string Weapon, int Slot, string? Off);
+
 public static class WeaponIndex
 {
     public static bool IsWeapon(string type) => type != WeaponBar.Justice && !WeaponBar.Kit(type) &&
         Entries.Any(e => e.Weapon == type);
-    private sealed record Entry(string Profession, string Weapon, int Slot, int Id, byte[] Pattern, string? Off);
-    public static string? RequiredOffhand(int skill) => ById.GetValueOrDefault(skill)?.Off;
+    private sealed record Entry(string Profession, string Weapon, int Slot, int Id, byte[] Pattern, string? Off, string Name);
+    public static string? RequiredOffhand(int skill) => Lookup(skill)?.Off;
     private static readonly Entry[] Entries = Load();
-    private static readonly Dictionary<int, Entry> ById = Entries.DistinctBy(e => e.Id).ToDictionary(e => e.Id);
     private static readonly Dictionary<(string, int), Entry[]> Candidates =
         Entries.GroupBy(e => (e.Profession, e.Slot)).ToDictionary(g => g.Key, g => g.ToArray());
 
@@ -94,16 +107,35 @@ public static class WeaponIndex
         {
             var row = line.Split('\t');
             rows.Add(new(row[0], row[1], int.Parse(row[2], CultureInfo.InvariantCulture),
-                int.Parse(row[3], CultureInfo.InvariantCulture), Convert.FromBase64String(row[4]), row[5] == "-" ? null : row[5]));
+                int.Parse(row[3], CultureInfo.InvariantCulture), Convert.FromBase64String(row[4]), row[5] == "-" ? null : row[5], row[6]));
         }
         return rows.ToArray();
     }
 
+    private static readonly Dictionary<int, WeaponSkill> Skills = BuildCatalog();
+
+    private static Dictionary<int, WeaponSkill> BuildCatalog()
+    {
+        var catalog = Entries.ToDictionary(e => e.Id,
+            e => new WeaponSkill(e.Id, e.Name, e.Profession, e.Weapon, e.Slot, e.Off));
+        // The release of pistol 5 has no separate icon in the API.
+        catalog.TryAdd(71818, catalog[71817] with { Id = 71818, Name = "Fire Jurisdiction" });
+        return catalog;
+    }
+
+    public static WeaponSkill? Lookup(int skill) => Skills.GetValueOrDefault(skill);
+
+    public static IEnumerable<WeaponSkill> ForBar(string profession, WeaponBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        return Skills.Values.Where(s => s.Profession == profession &&
+            s.Weapon == (s.Slot <= 3 ? bar.Main : bar.Off) && (s.Off == null || s.Off == (bar.Off ?? "Nothing")))
+            .OrderBy(s => s.Slot).ThenBy(s => s.Id);
+    }
+
     public static (string Weapon, int Slot)? ForSkill(int skill)
     {
-        // Fire Jurisdiction is the release of pistol 5 and has no separate API entry.
-        if (skill == 71818) skill = 71817;
-        return ById.TryGetValue(skill, out var item) ? (item.Weapon, item.Slot) : null;
+        return Lookup(skill) is { } item ? (item.Weapon, item.Slot) : null;
     }
 
     // Compare spatial patterns, allowing brightness changes from cooldown shading.

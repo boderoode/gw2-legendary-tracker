@@ -196,7 +196,8 @@ public partial class PracticeWindow
         Display();
     }
 
-    private static HudScan Scan(GameProfession? profession, HudDigitReader reader, double? previousPitch, GameLogRegion? previous)
+    private static HudScan Scan(GameProfession? profession, HudDigitReader reader, double? previousPitch, GameLogRegion? previous,
+        WeaponLoadout? equipment)
     {
         // CanRead revalidates the foreground window, PID and bounds without enumerating processes.
         var client = previous?.CanRead() == true ? previous : GameLogRegion.Find();
@@ -245,7 +246,7 @@ public partial class PracticeWindow
                 if (HudKeyLabels.Read(buffer) is { } label) keys[icon.Slot] = label;
             }
         }
-        return new(area, layout, readings, keys, WeaponBar.Resolve(matches));
+        return new(area, layout, readings, keys, WeaponBar.Resolve(matches, equipment));
     }
 
     private async void ReadHud(object? sender, EventArgs e)
@@ -316,7 +317,8 @@ public partial class PracticeWindow
             var plan = _plan;
             var pitch = _layout?.Pitch;
             var previousArea = _area;
-            var scan = await Task.Run(() => Scan(profession, _digitReader, pitch, previousArea));
+            var equipment = _equipment;
+            var scan = await Task.Run(() => Scan(profession, _digitReader, pitch, previousArea, equipment));
             if (_closed || generation != _hudGeneration || !ReferenceEquals(plan, _plan) ||
                 Training.Visibility != Visibility.Visible || _busy) return;
             if (scan.Area == null || !scan.Area.CanRead() || Now - now > HudCooldowns.LifetimeMs)

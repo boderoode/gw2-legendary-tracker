@@ -57,9 +57,8 @@ public partial class PracticeWindow
     {
         if (!_library.AutoHud || _plan == null || _plan.Source == "Manual" ||
             _profession?.Matches(_plan.Guide) == false) return null;
-        // A newly changed equipment template can be ahead of the account API.
-        if (_visibleLand != null && _equipment?.Includes(_visibleLand) != true) return new(_visibleLand);
-        return _equipment;
+        // A single bar observation must never discard the other equipped set.
+        return _equipment ?? (_visibleLand == null ? null : new(_visibleLand));
     }
 
     private void ApplyWeapons()
@@ -72,6 +71,7 @@ public partial class PracticeWindow
     private void ShowWeapons()
     {
         WeaponSummary.Visibility = _applied == null ? Visibility.Collapsed : Visibility.Visible;
+        WeaponCatalog.Visibility = Visibility.Collapsed;
         if (_applied == null) return;
         var source = _applied == _equipment ? "Equipped" : "Visible weapons";
         var original = _plan?.Steps.Count(s => Autos.IsChecked == true || !s.Auto) ?? 0;
@@ -79,5 +79,19 @@ public partial class PracticeWindow
         WeaponSummary.Text = $"{source} · {_applied.Label}" +
             (_steps.Length == 0 ? " · No matching actions in this guide" :
             skipped > 0 ? $" · Adapted practice ({skipped} steps omitted)" : "");
+        if (_profession == null) return;
+        var sections = new List<string>();
+        void Describe(WeaponBar bar)
+        {
+            var slots = WeaponIndex.ForBar(_profession.Profession, bar).GroupBy(s => s.Slot)
+                .Select(g => $"{g.Key}   {string.Join(" / ", g.Select(s => s.Name).Distinct())}").ToArray();
+            if (slots.Length > 0) sections.Add(bar.Label + "\n" + string.Join("\n", slots));
+        }
+        Describe(_applied.First);
+        if (_applied.Second != null) Describe(_applied.Second);
+        if (_profession.SpecializationId == 62) Describe(new(WeaponBar.Justice, WeaponBar.Justice));
+        if (sections.Count == 0) return;
+        WeaponSkills.Text = string.Join("\n\n", sections);
+        WeaponCatalog.Visibility = Visibility.Visible;
     }
 }
