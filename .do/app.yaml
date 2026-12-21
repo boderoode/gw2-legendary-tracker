@@ -1,0 +1,17 @@
+name: tyria-companion
+region: ams
+static_sites:
+  - name: releases
+    environment_slug: html
+    github:
+      repo: boderoode/gw2-legendary-tracker
+      branch: main
+      deploy_on_push: true
+    source_dir: /website
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /
+      component:
+        name: releases
