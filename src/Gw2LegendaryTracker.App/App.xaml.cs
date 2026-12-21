@@ -53,6 +53,7 @@ public partial class App : Application
     private HotkeyService? _hotkey;
     private HotkeyService? _markHotkey;
     private OverlayController? _overlay;
+    private CombatMonitor? _combatMonitor;
     private FashionStudioWindow? _fashionStudio;
     private FileAppLog? _log;
     private readonly List<DateTimeOffset> _recentFailures = [];
@@ -77,7 +78,7 @@ public partial class App : Application
 
         try
         {
-            await StartAsync();
+            await StartAsync(e.Args.Contains("--dps", StringComparer.OrdinalIgnoreCase));
         }
         catch (Exception ex)
         {
@@ -96,6 +97,7 @@ public partial class App : Application
     {
         _log?.Info("Afgesloten");
         _overlay?.Dispose();
+        _combatMonitor?.Dispose();
         _hotkey?.Dispose();
         _markHotkey?.Dispose();
         _viewModel?.Dispose();
@@ -171,7 +173,7 @@ public partial class App : Application
         "Gw2LegendaryTracker",
         fileName);
 
-    private async Task StartAsync()
+    private async Task StartAsync(bool showDps)
     {
         var database = new SqliteDatabase(DataPath("tracker.db"));
         await database.MigrateAsync();
@@ -251,9 +253,48 @@ public partial class App : Application
             new CollectionsViewModel(collectionCatalog, collectionProgress, marks, _mumble, _state, log, Dispatcher),
             log,
             Dispatcher);
+        _viewModel.Dps.ReadCombat = _mumble.ReadCombatFlag;
         _overlay = new OverlayController(_viewModel);
 
-        var mainWindow = new MainWindow { DataContext = _viewModel };
+        _combatMonitor = new CombatMonitor();
+        _combatMonitor.Resume();
+        var mainWindow = new MainWindow(_combatMonitor)
+        {
+            DataContext = _viewModel,
+            ReadWeapons = async (character, token) =>
+            {
+                var key = await keys.LoadAsync(token);
+                return string.IsNullOrWhiteSpace(key) ? null : await api.GetEquippedWeaponsAsync(key, character, token);
+            },
+            ReadEquipped = async (character, token) =>
+            {
+                var key = await keys.LoadAsync(token);
+                if (string.IsNullOrWhiteSpace(key)) return null;
+                return await api.GetEquippedBuildAsync(key, character, token);
+            }
+        };
+        Native.MainWindowPlacement.Attach(mainWindow, DataPath("main-window.json"), log);
+        var handbookTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        handbookTimer.Tick += (_, _) =>
+        {
+            if (_viewModel is { IsHome: true } vm &&
+                mainWindow.IsVisible && mainWindow.WindowState != WindowState.Minimized)
+            {
+                if (vm.Home.Choosing)
+                {
+                    vm.Home.ObserveProfession(_mumble?.ReadProfession());
+                    return;
+                }
+                if (!vm.Home.HasGuide) return;
+                vm.Home.Handbook.RefreshDay(DateTimeOffset.UtcNow);
+                if (_mumble is not null)
+                {
+                    vm.Home.Handbook.Observe(_mumble.Read());
+                }
+            }
+        };
+        mainWindow.Closed += (_, _) => handbookTimer.Stop();
+        handbookTimer.Start();
         _viewModel.MainWindowRequested += (_, _) => ShowMainWindow(mainWindow);
 
         // The studio is created on first use; its data is public, so it works without an account too.
@@ -271,7 +312,11 @@ public partial class App : Application
         _viewModel.MarkHotkeyChanged += (_, gesture) => _viewModel.MarkHotkeyError = _markHotkey.TryRegister(gesture);
 
         mainWindow.Show();
-        if (_state.Settings.Overlay.ShowOnStartup)
+        if (showDps)
+        {
+            _viewModel.ShowDpsCommand.Execute(null);
+        }
+        else if (_state.Settings.Overlay.ShowOnStartup)
         {
             _overlay.Show();
         }
@@ -295,7 +340,7 @@ public partial class App : Application
         {
             // Use what is cached right away, then refresh the official recipes in the background.
             await recipeData.RebuildBookAsync();
-            goals.StatusText = "Recepten bijwerken… (de eerste keer duurt dit enkele minuten)";
+            goals.StatusText = "Updating recipes… The first sync may take a few minutes.";
 
             // The forge recipes of the selected goal are fetched in parallel; they need the official recipes
             // to know which other components to look at, so this runs again once those are complete.
@@ -307,17 +352,17 @@ public partial class App : Application
             }
 
             await forgeRun;
-            goals.StatusText = "Receptdata is actueel.";
+            goals.StatusText = "Recipes up to date";
             _log?.Info("Officiële recepten bijgewerkt");
         }
         catch (Gw2ApiException ex)
         {
-            goals.StatusText = $"Recepten konden niet worden bijgewerkt: {ex.Message} De opgeslagen recepten blijven bruikbaar.";
+            goals.StatusText = $"Recipe sync failed: {ex.Message} Cached recipes are still available.";
             _log?.Warning($"Recepten bijwerken mislukt: {ex.Message}");
         }
         catch (Exception ex)
         {
-            goals.StatusText = $"Recepten konden niet worden geladen: {ex.Message}";
+            goals.StatusText = $"Could not load recipes: {ex.Message}";
             _log?.Failure("Recepten laden mislukt", ex);
         }
     }

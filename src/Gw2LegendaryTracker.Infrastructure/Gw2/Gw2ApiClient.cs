@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using Gw2LegendaryTracker.Core.Collections;
+using Gw2LegendaryTracker.Core.Combat;
 using Gw2LegendaryTracker.Core.Cosmetics;
 using Gw2LegendaryTracker.Core.Crafting;
 using Gw2LegendaryTracker.Core.Gw2;
@@ -24,6 +25,72 @@ public sealed class Gw2ApiClient : IGw2ApiClient, ICosmeticsApiClient
     private readonly HttpClient _http;
 
     public Gw2ApiClient(HttpClient http) => _http = http;
+
+    public async Task<WeaponLoadout?> GetEquippedWeaponsAsync(string apiKey, string character, CancellationToken token = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(character);
+        if (character.Length > 64 || character is "." or ".." || character.Contains('/') || character.Contains('\\')) return null;
+        var uri = $"v2/characters/{Uri.EscapeDataString(character)}/equipmenttabs/active";
+        var tab = await GetAsync<JsonElement>(uri, apiKey, token).ConfigureAwait(false);
+        if (tab.ValueKind == JsonValueKind.Array && tab.GetArrayLength() == 1) tab = tab[0];
+        static JsonElement Field(JsonElement o, string key) =>
+            o.ValueKind == JsonValueKind.Object && o.TryGetProperty(key, out var value) ? value : default;
+        static int Id(JsonElement item) => Field(item, "id") is { ValueKind: JsonValueKind.Number } number &&
+            number.TryGetInt32(out var id) && id > 0 ? id : 0;
+        if (Field(tab, "is_active").ValueKind != JsonValueKind.True ||
+            Field(tab, "equipment") is not { ValueKind: JsonValueKind.Array } gear) return null;
+        var slots = new Dictionary<string, int>();
+        foreach (var item in gear.EnumerateArray())
+        {
+            var name = Field(item, "slot").ToString();
+            if (name is not ("WeaponA1" or "WeaponA2" or "WeaponB1" or "WeaponB2")) continue;
+            if (Id(item) == 0 || !slots.TryAdd(name, Id(item))) return null;
+        }
+        if (slots.Count == 0) return null;
+        var ids = slots.Values.Distinct().Order().ToArray();
+        var items = await GetAsync<JsonElement>($"v2/items?ids={string.Join(',', ids)}&lang=en", null, token).ConfigureAwait(false);
+        if (items.ValueKind != JsonValueKind.Array) return null;
+        var types = new Dictionary<int, string>();
+        foreach (var item in items.EnumerateArray())
+        {
+            if (Field(item, "type").ToString() != "Weapon") continue;
+            var type = Field(Field(item, "details"), "type").ToString() switch
+            {
+                "Harpoon" => "Spear", "LongBow" => "Longbow", "ShortBow" => "Shortbow", var other => other
+            };
+            if (WeaponIndex.IsWeapon(type)) types[Id(item)] = type;
+        }
+        if (!ids.All(types.ContainsKey)) return null;
+        string? Read(string slot) => types.GetValueOrDefault(slots.GetValueOrDefault(slot));
+        return WeaponLoadout.FromSlots(Read("WeaponA1"), Read("WeaponA2"), Read("WeaponB1"), Read("WeaponB2"));
+    }
+
+    public async Task<EquippedBuild?> GetEquippedBuildAsync(string apiKey, string character, CancellationToken token = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(character);
+        if (character.Length > 64 || character is "." or ".." || character.Contains('/') || character.Contains('\\')) return null;
+        var uri = $"v2/characters/{Uri.EscapeDataString(character)}/buildtabs/active";
+        var data = await GetAsync<JsonElement>(uri, apiKey, token).ConfigureAwait(false);
+        if (data.ValueKind == JsonValueKind.Array && data.GetArrayLength() == 1) data = data[0];
+        static JsonElement Field(JsonElement item, string key) =>
+            item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var value) ? value : default;
+        static int Number(JsonElement item) => item.ValueKind == JsonValueKind.Number &&
+            item.TryGetInt32(out var id) && id > 0 ? id : 0;
+        if (Field(data, "is_active").ValueKind != JsonValueKind.True) return null;
+        var build = Field(data, "build");
+        var profession = Field(build, "profession");
+        var specs = Field(build, "specializations");
+        var skills = Field(build, "skills");
+        var utilities = Field(skills, "utilities");
+        if (profession.ValueKind != JsonValueKind.String || specs.ValueKind != JsonValueKind.Array ||
+            specs.GetArrayLength() != 3 || utilities.ValueKind != JsonValueKind.Array || utilities.GetArrayLength() != 3) return null;
+        var traits = specs.EnumerateArray().Select(s => Field(s, "traits")).Where(t => t.ValueKind == JsonValueKind.Array)
+            .SelectMany(t => t.EnumerateArray().Select(Number)).Where(id => id > 0).Take(9).ToArray();
+        return new(profession.GetString()!, Number(Field(specs[2], "id")), Number(Field(skills, "heal")),
+            utilities.EnumerateArray().Select(Number).ToArray(), Number(Field(skills, "elite")), traits);
+    }
 
     public async Task<Gw2TokenInfo> GetTokenInfoAsync(string apiKey, CancellationToken cancellationToken = default)
     {
@@ -54,7 +121,10 @@ public sealed class Gw2ApiClient : IGw2ApiClient, ICosmeticsApiClient
             account.Name ?? string.Empty,
             capturedUtc,
             items,
-            wallet.Select(w => new WalletEntry(w.Id, w.Value)).ToList());
+            wallet.Select(w => new WalletEntry(w.Id, w.Value)).ToList())
+        {
+            PersonalFractalLevel = account.FractalLevel,
+        };
     }
 
     public async Task<IReadOnlyList<ItemInfo>> GetItemsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default)
@@ -578,7 +648,7 @@ public sealed class Gw2ApiClient : IGw2ApiClient, ICosmeticsApiClient
 
     private sealed record MaterialCategoryDto(List<int>? Items);
 
-    private sealed record AccountDto(string? Name);
+    private sealed record AccountDto(string? Name, [property: JsonPropertyName("fractal_level")] int? FractalLevel);
 
     private sealed record StackDto(int Id, int Count);
 

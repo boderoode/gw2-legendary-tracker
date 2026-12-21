@@ -72,9 +72,24 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         Acquisitions = acquisitions;
         _log = log;
         _state = state;
+        Home = new HomeViewModel(state.Settings.Session, session => Persist(s => s with { Session = session }));
         _connection = connection;
         _sync = sync;
         _dispatcher = dispatcher;
+        Dps = new DpsViewModel(dispatcher);
+        ToggleMeterCommand = new RelayCommand(() =>
+        {
+            _meterDetails = !_meterDetails;
+            RaisePropertyChanged(nameof(IsMiniMeter));
+        });
+        ShowDpsCommand = new RelayCommand(() =>
+        {
+            IsDpsMode = true;
+            if (!IsOverlayVisible)
+            {
+                OverlayToggleRequested?.Invoke(this, EventArgs.Empty);
+            }
+        });
         _opacityTimer = new DispatcherTimer(OpacityPersistDelay, DispatcherPriority.Background, OnOpacityTimerTick, dispatcher)
         {
             IsEnabled = false,
@@ -93,21 +108,43 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         Collections.SyncRequested += OnCollectionsSyncRequested;
         Masteries.PropertyChanged += OnOverlayNoticeChanged;
         Collections.PropertyChanged += OnOverlayNoticeChanged;
-        OpenAccountTabCommand = new RelayCommand(() => SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Account));
+        OpenAccountTabCommand = new RelayCommand(() => OpenTracker(MainTabs.Account));
+        OpenTrackerCommand = new RelayCommand<string>(OpenTracker);
+        HomeCommand = new RelayCommand(() =>
+        {
+            Home.Reset();
+            IsHome = true;
+            RaisePropertyChanged(nameof(IsHome));
+        });
         ShowMasteriesInMainWindowCommand = new RelayCommand(() =>
         {
-            SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Masteries);
+            OpenTracker(MainTabs.Masteries);
             MainWindowRequested?.Invoke(this, EventArgs.Empty);
         });
         ShowCollectionsInMainWindowCommand = new RelayCommand(() =>
         {
-            SelectedMainTabIndex = MainTabs.IndexOf(MainTabs.Collections);
+            OpenTracker(MainTabs.Collections);
             MainWindowRequested?.Invoke(this, EventArgs.Empty);
         });
         MarkHereCommand = new RelayCommand(() => _ = Collections.MarkNextHereAsync());
     }
 
     public ICommand OpenAccountTabCommand { get; }
+
+    public HomeViewModel Home { get; }
+
+    public bool IsHome { get; private set; } = true;
+
+    public ICommand HomeCommand { get; }
+
+    public ICommand OpenTrackerCommand { get; }
+
+    private void OpenTracker(string name)
+    {
+        SelectedMainTabIndex = MainTabs.IndexOf(name);
+        IsHome = false;
+        RaisePropertyChanged(nameof(IsHome));
+    }
 
     /// <summary>From the overlay: open the main window on the Collections tab, where a collection is chosen.</summary>
     public ICommand ShowCollectionsInMainWindowCommand { get; }
@@ -121,6 +158,8 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     public string? OverlayNotice => IsMasteryMode ? Masteries.OverlayNotice : IsCollectionMode ? Collections.OverlayNotice : null;
 
     public bool HasOverlayNotice => OverlayNotice is not null;
+
+    public bool ShowSyncFooter => !HasOverlayNotice && !IsDpsMode;
 
     public string MarkHotkeyText => FormatHotkey(Overlay.MarkHotkey);
 
@@ -184,6 +223,13 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     public event EventHandler? FashionStudioRequested;
 
     public ICommand ToggleOverlayCommand { get; }
+
+    public ICommand ShowDpsCommand { get; }
+
+    public DpsViewModel Dps { get; }
+    private bool _meterDetails;
+    public bool IsMiniMeter => IsDpsMode && !_meterDetails;
+    public ICommand ToggleMeterCommand { get; }
 
     public ICommand ShowMainWindowCommand { get; }
 
@@ -278,7 +324,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     /// <summary>The overlay shows the Legendaries (the default).</summary>
     public bool IsLegendaryMode
     {
-        get => !IsMasteryMode && !IsCollectionMode;
+        get => !IsMasteryMode && !IsCollectionMode && !IsDpsMode;
         set => SelectMode(value, OverlayModes.Legendaries);
     }
 
@@ -297,7 +343,13 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>What the overlay shows now, as stored ("legendaries" when nothing else is chosen).</summary>
-    private string ShownMode => IsMasteryMode ? OverlayModes.Masteries : IsCollectionMode ? OverlayModes.Collections : OverlayModes.Legendaries;
+    private string ShownMode => _pendingMode ?? Overlay.Mode ?? OverlayModes.Legendaries;
+
+    public bool IsDpsMode
+    {
+        get => ShownMode == OverlayModes.Dps;
+        set => SelectMode(value, OverlayModes.Dps);
+    }
 
     private OverlayMasteryTab _masteryTab = OverlayMasteryTab.Phase;
 
@@ -374,6 +426,14 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     /// <summary>The full status text, for the main window and for tooltips.</summary>
     public string SyncText => SyncStatusPresenter.LongText(_state.SyncStatus, _hasApiKey);
 
+    public string FractalRewardText => _state.SyncStatus switch
+    {
+        { PersonalFractalLevel: { } level } when HasApiKey => $"Account reward level  ·  {level}",
+        { Phase: SyncPhase.Syncing } => "Syncing reward level…",
+        { Phase: SyncPhase.Failed } => "Reward level unavailable",
+        _ => "Sync with progression access for your reward level",
+    };
+
     /// <summary>The short status text for the overlay, e.g. "Bijgewerkt 12:41".</summary>
     public string SyncShortText => SyncStatusPresenter.ShortText(_state.SyncStatus, _hasApiKey);
 
@@ -385,6 +445,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
             _hasApiKey = value;
             RaisePropertyChanged(nameof(HasApiKey));
             RaisePropertyChanged(nameof(NeedsApiKey));
+            RaisePropertyChanged(nameof(FractalRewardText));
             RaisePropertyChanged(nameof(SyncText));
             RaisePropertyChanged(nameof(SyncShortText));
         }
@@ -544,6 +605,10 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         Collections.ClearOverlayNotice();
         RaisePropertyChanged(nameof(IsMasteryMode));
         RaisePropertyChanged(nameof(IsCollectionMode));
+        RaisePropertyChanged(nameof(IsDpsMode));
+        _meterDetails = false;
+        RaisePropertyChanged(nameof(IsMiniMeter));
+        RaisePropertyChanged(nameof(ShowSyncFooter));
         RaisePropertyChanged(nameof(IsLegendaryMode));
         RaisePropertyChanged(nameof(OverlayNotice));
         RaisePropertyChanged(nameof(HasOverlayNotice));
@@ -552,7 +617,11 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The game's position is only read while the overlay is visible and shows the collection.</summary>
-    private void UpdateTracking() => Collections.IsTracking = IsOverlayVisible && IsCollectionMode;
+    private void UpdateTracking()
+    {
+        Collections.IsTracking = IsOverlayVisible && IsCollectionMode;
+        Dps.SetActive(IsOverlayVisible && IsDpsMode);
+    }
 
     private void OnOverlayNoticeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -560,6 +629,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         {
             RaisePropertyChanged(nameof(OverlayNotice));
             RaisePropertyChanged(nameof(HasOverlayNotice));
+            RaisePropertyChanged(nameof(ShowSyncFooter));
         }
     }
 
@@ -614,6 +684,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
     {
         _opacityTimer.Stop();
         _state.SettingsChanged -= OnSettingsChanged;
+        Dps.Dispose();
         _state.SyncStatusChanged -= OnSyncStatusChanged;
         Masteries.SyncRequested -= OnMasteriesSyncRequested;
         Collections.SyncRequested -= OnCollectionsSyncRequested;
@@ -667,7 +738,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
             // Fire-and-forget callers cannot observe the failure, so surface every persistence error in the UI.
             await _dispatcher.InvokeAsync(() =>
             {
-                ErrorMessage = $"Instelling kon niet worden opgeslagen: {ex.Message}";
+                ErrorMessage = $"Could not save your settings: {ex.Message}";
                 RaiseAllPropertiesChanged();
             });
         }
@@ -724,6 +795,7 @@ public sealed class AppViewModel : ObservableObject, IDisposable
         _dispatcher.InvokeAsync(() =>
         {
             RaisePropertyChanged(nameof(SyncPhase));
+            RaisePropertyChanged(nameof(FractalRewardText));
             RaisePropertyChanged(nameof(SyncText));
             RaisePropertyChanged(nameof(SyncShortText));
         });

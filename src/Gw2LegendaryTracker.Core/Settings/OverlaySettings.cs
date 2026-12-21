@@ -73,7 +73,9 @@ public static class OverlayModes
 
     public const string Collections = "collections";
 
-    public static bool IsKnown(string? mode) => mode is Legendaries or Masteries or Collections;
+    public const string Dps = "dps";
+
+    public static bool IsKnown(string? mode) => mode is Legendaries or Masteries or Collections or Dps;
 
     /// <summary>True when the overlay shows the mastery plan; anything else shows the Legendaries.</summary>
     public static bool IsMasteries(string? mode) => mode == Masteries;

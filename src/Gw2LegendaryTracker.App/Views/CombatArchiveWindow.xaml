@@ -1,0 +1,136 @@
+<Window x:Class="Gw2LegendaryTracker.App.Views.CombatArchiveWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Tyria Companion   ·   Combat archive" Background="#17181D" Width="1190" Height="785" MinWidth="940" MinHeight="610" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <Style x:Key="Panel" TargetType="Border">
+   <Setter Property="Background" Value="#23252F"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16"/>
+  </Style>
+  <Style x:Key="Value" TargetType="TextBlock" BasedOn="{StaticResource HeadingText}">
+   <Setter Property="FontSize" Value="23"/><Setter Property="Margin" Value="0,6,0,0"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="24">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,16">
+   <Button DockPanel.Dock="Right" Content="Import logs" Click="Import" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"/>
+   <Button DockPanel.Dock="Right" Content="Sources &amp; API" Click="ToggleSources" Margin="12,0,0,0"/>
+   <Button DockPanel.Dock="Right" Content="View example" Click="Example"/>
+   <Button DockPanel.Dock="Right" x:Name="Practice" Content="Practice" Click="PracticeRotation" Margin="0,0,10,0"/>
+   <TextBlock Text="Combat archive" FontSize="26" FontWeight="SemiBold"/>
+  </DockPanel>
+  <Border Grid.Row="1" x:Name="Sources" Visibility="Collapsed" Style="{StaticResource Panel}" Margin="0,0,0,12">
+   <StackPanel>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Content="Get report" Click="FetchReport" Margin="8,0,0,0"/>
+     <TextBox x:Name="ReportLink" AutomationProperties.Name="Public dps.report or Snow Crows build URL" MaxLength="240"/>
+    </DockPanel>
+    <TextBlock Text="Paste a Snow Crows build or dps.report link above. For local logs, choose a dedicated folder below." Margin="0,6" Style="{StaticResource MutedText}"/>
+    <DockPanel Margin="0,0,0,6">
+     <Button DockPanel.Dock="Left" x:Name="Watch" Content="Watch folder" Click="ToggleWatch" Margin="0,0,8,0"/>
+     <Button DockPanel.Dock="Left" x:Name="FullLogs" Click="ToggleParser" Margin="0,0,10,0"/>
+     <TextBlock x:Name="ParserNote" TextWrapping="Wrap" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+    </DockPanel>
+    <CheckBox x:Name="RememberFolder" Content="Resume watching on the next launch" Margin="0,3,0,4"/>
+    <TextBlock x:Name="WatchStatus" Foreground="#89DCCA" TextWrapping="Wrap" Visibility="Collapsed"/>
+    <Expander Header="ArcDPS setup and local API" Margin="0,6,0,0">
+     <StackPanel>
+     <WrapPanel Margin="0,6,0,0">
+     <Button Content="ArcDPS setup" Click="Setup" Margin="0,0,10,0"/>
+     <Button x:Name="ApiToggle" Content="Start local API" Click="ToggleApi"/>
+     <Button x:Name="CopyAccess" Content="Copy token" IsEnabled="False" Click="CopyToken" Margin="8,0"/>
+     <TextBlock x:Name="ApiStatus" Text="Read-only   ·   Off" VerticalAlignment="Center" Foreground="#89DCCA"/>
+    </WrapPanel>
+    <TextBlock Text="Optional · Close GW2, run the Nexus installer, then install ArcDPS and BHUDrender from its library and restart GW2. The installer may rename an existing graphics DLL. Check compatibility first." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+     </StackPanel>
+    </Expander>
+    <TextBlock x:Name="SourceStatus" TextWrapping="Wrap">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+       <Setter Property="Margin" Value="0,6,0,0"/>
+       <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
+   </StackPanel>
+  </Border>
+  <Grid Grid.Row="2">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="226"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Border Style="{StaticResource Panel}" Margin="0,0,16,0">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Text="FIGHTS" FontWeight="SemiBold" Foreground="#ACA4FF"/>
+     <TextBox DockPanel.Dock="Top" x:Name="Search" Margin="0,12,0,8" TextChanged="Filter" AutomationProperties.Name="Search fights"/>
+     <TextBlock DockPanel.Dock="Top" x:Name="Count" Style="{StaticResource MutedText}" Margin="0,0,0,8"/>
+     <Button DockPanel.Dock="Bottom" x:Name="RemoveButton" Content="Remove copy" Click="Remove" Margin="0,12,0,0" IsEnabled="False"/>
+     <TextBlock DockPanel.Dock="Bottom" Text="Save fight keeps skills and character names locally. Enable full logs under Sources &amp; API for boons and rotations." FontSize="12" Foreground="#B8BBCA" TextWrapping="Wrap" Margin="0,12,0,0"/>
+     <ListBox x:Name="History" Background="Transparent" BorderThickness="0" SelectionChanged="OpenFight" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate><DataTemplate><StackPanel>
+       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+       <TextBlock Text="{Binding Caption}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+      </StackPanel></DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </Border>
+   <Grid Grid.Column="1">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <StackPanel>
+     <TextBlock x:Name="FightName" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" FontSize="22" FontWeight="SemiBold"/>
+     <TextBlock x:Name="Subtitle" Foreground="#89DCCA" Margin="0,4,0,12"/>
+    </StackPanel>
+    <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,-8,14">
+     <ComboBox x:Name="Player" Margin="0,0,8,0" AutomationProperties.Name="Player" SelectionChanged="Analyze"/>
+     <ComboBox x:Name="Phase" Margin="0,0,8,0" AutomationProperties.Name="Phase" SelectionChanged="Analyze"/>
+     <ComboBox x:Name="Target" Margin="0,0,8,0" AutomationProperties.Name="Outgoing target" SelectionChanged="Analyze"/>
+    </UniformGrid>
+    <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,-8,12">
+     <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="DPS" Foreground="#86DFCF"/><TextBlock Style="{StaticResource Value}" Text="{Binding Dps}"/></StackPanel></Border>
+     <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="Damage dealt" Foreground="#B7ACFF"/><TextBlock Style="{StaticResource Value}" Text="{Binding Damage}"/></StackPanel></Border>
+     <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="Damage taken" Foreground="#FFAC95"/><TextBlock Style="{StaticResource Value}" Text="{Binding Taken}"/></StackPanel></Border>
+     <Border Style="{StaticResource Panel}" Margin="0,0,8,0"><StackPanel><TextBlock Text="Phase length" Foreground="#AACDFF"/><TextBlock Style="{StaticResource Value}" Text="{Binding Review}"/></StackPanel></Border>
+    </UniformGrid>
+    <StackPanel Grid.Row="3">
+     <ListBox x:Name="Section" Background="Transparent" BorderThickness="0" SelectionChanged="ChangeSection" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBoxItem Content="Skills"/><ListBoxItem Content="Opportunities"/><ListBoxItem Content="Boons"/><ListBoxItem Content="Damage taken"/><ListBoxItem Content="Mechanics"/><ListBoxItem Content="Compare"/>
+     </ListBox>
+     <DockPanel x:Name="ComparisonTools" Visibility="Collapsed" Margin="0,6,0,0">
+      <Button DockPanel.Dock="Right" Content="Set as reference" Click="SetReference" Margin="6,0,0,0"/>
+      <Button DockPanel.Dock="Right" x:Name="Previous" Content="Previous pull" Click="PreviousPull" Margin="6,0,0,0"/>
+      <TextBlock x:Name="ReferenceLabel" TextWrapping="Wrap" Foreground="#9CE3D7" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBlock x:Name="Hint" Margin="0,5,0,12" Foreground="#B8BBCA" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Grid Grid.Row="4">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="1.45*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Border Style="{StaticResource Panel}" Margin="0,0,10,0" Padding="8">
+      <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="SelectRow">
+       <ListBox.ItemTemplate><DataTemplate>
+        <StackPanel Margin="2,2">
+         <DockPanel>
+          <TextBlock Text="{Binding Amount}" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="#9CE3D7" Margin="6,0,0,0"/>
+          <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+         </DockPanel>
+         <ProgressBar Height="6" Margin="0,7,0,0" Maximum="1" Value="{Binding Ratio, Mode=OneWay}" Foreground="#9487FF">
+          <ProgressBar.Style>
+           <Style TargetType="ProgressBar" BasedOn="{StaticResource SoftBar}">
+            <Style.Triggers><DataTrigger Binding="{Binding Ratio}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+           </Style>
+          </ProgressBar.Style>
+         </ProgressBar>
+        </StackPanel>
+       </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+     </Border>
+     <Border Grid.Column="1" Style="{StaticResource Panel}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel>
+        <TextBlock x:Name="DetailName" Style="{StaticResource HeadingText}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Detail" TextWrapping="Wrap" LineHeight="22" Margin="0,12,0,14"/>
+        <Button x:Name="Mark" Click="ToggleMark" Visibility="Collapsed"/>
+       </StackPanel>
+      </ScrollViewer>
+     </Border>
+    </Grid>
+   </Grid>
+  </Grid>
+ </Grid>
+</Window>

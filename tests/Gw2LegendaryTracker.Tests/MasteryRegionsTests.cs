@@ -42,8 +42,8 @@ public sealed class MasteryRegionsTests
         var regions = MasteryPlanPresenter.Regions(progress, MasteryTestData.Definitions, CultureInfo.GetCultureInfo("nl-NL"));
 
         Assert.Equal(2, regions.Count);
-        Assert.Equal("22 punten verdiend, 11 uitgegeven", regions.Single(r => r.Region == "Maguuma").PointsText);
-        Assert.Equal("15 punten verdiend, 5 uitgegeven", regions.Single(r => r.Region == "Jade").PointsText);
+        Assert.Equal("22 points earned, 11 spent", regions.Single(r => r.Region == "Maguuma").PointsText);
+        Assert.Equal("15 points earned, 5 spent", regions.Single(r => r.Region == "Jade").PointsText);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class MasteryRegionsTests
 
         var regions = MasteryPlanPresenter.Regions(progress, MasteryTestData.Definitions, CultureInfo.GetCultureInfo("nl-NL"));
 
-        Assert.Equal("1 punt verdiend, 1 uitgegeven", regions.Single(r => r.Region == "Maguuma").PointsText);
+        Assert.Equal("1 point earned, 1 spent", regions.Single(r => r.Region == "Maguuma").PointsText);
     }
 
     [Fact]

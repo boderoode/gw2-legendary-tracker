@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Json;
+using Gw2LegendaryTracker.Core.Combat;
 using Gw2LegendaryTracker.Core.Collections;
 
 namespace Gw2LegendaryTracker.Infrastructure.Mumble;
@@ -21,10 +23,35 @@ public static class MumbleLinkLayout
     public const int Name = 44;
     public const int NameBytes = 512;
     public const int CameraFront = 568;
+    public const int Identity = 592;
+    public const int IdentityBytes = 512;
     public const int Context = 1108;
     public const int ContextMapId = Context + 28;
+    public const int ContextUiState = Context + 48;
     public const int ContextPlayerX = Context + 60;
     public const int ContextPlayerY = Context + 64;
+    public const int ContextProcessId = Context + 80;
+    public const int ContextMountIndex = Context + 84;
+
+    public static GameProfession? ReadProfession(ReadOnlySpan<byte> memory)
+    {
+        if (memory.Length < Size) return null;
+        var identity = Encoding.Unicode.GetString(memory.Slice(Identity, IdentityBytes)).Split('\0')[0];
+        try
+        {
+            using var json = JsonDocument.Parse(identity);
+            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
+            int Value(string key) => json.RootElement.TryGetProperty(key, out var field) &&
+                field.ValueKind == JsonValueKind.Number && field.TryGetInt32(out var value) ? value : -1;
+            var profession = Value("profession");
+            if (profession is < 1 or > 9) return null;
+            return new GameProfession(profession, Value("spec"), Value("uisz"),
+                BinaryPrimitives.ReadUInt32LittleEndian(memory[ContextProcessId..]),
+                (BinaryPrimitives.ReadUInt32LittleEndian(memory[ContextUiState..]) & 1) != 0)
+                { Mounted = memory[ContextMountIndex] != 0 };
+        }
+        catch (JsonException) { return null; }
+    }
 
     /// <summary>The game writes this name; other programs that use MumbleLink write their own.</summary>
     public const string GameName = "Guild Wars 2";
@@ -80,6 +107,26 @@ public sealed class MumbleLinkReader : IGameLink, IDisposable
     private DateTimeOffset _lastTickChange;
 
     public MumbleLinkReader(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
+
+    public GameProfession? ReadProfession() => Read().State == GameLinkState.Live
+        ? MumbleLinkLayout.ReadProfession(_buffer) : null;
+
+    // Read only from the same snapshot used for ReadProfession. Never persist or log the name.
+    public string? CurrentCharacter()
+    {
+        var value = Encoding.Unicode.GetString(_buffer, MumbleLinkLayout.Identity, MumbleLinkLayout.IdentityBytes).Split('\0')[0];
+        try
+        {
+            using var json = JsonDocument.Parse(value);
+            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("name", out var name) &&
+                name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    public bool? ReadCombatFlag() => Read().State == GameLinkState.Live
+        ? (BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan(MumbleLinkLayout.ContextUiState)) & 64) != 0
+        : null;
 
     public GameLink Read()
     {

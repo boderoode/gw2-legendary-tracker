@@ -19,6 +19,8 @@ public partial class OverlayWindow : Window
 
     private AppViewModel ViewModel => (AppViewModel)DataContext;
 
+    private void ScrollToFirstRow(object sender, RoutedEventArgs e) => OverlayScroll.ScrollToTop();
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

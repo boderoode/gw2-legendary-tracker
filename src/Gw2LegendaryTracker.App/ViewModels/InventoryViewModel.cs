@@ -24,7 +24,7 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
     private string _statusText = EmptyText;
     private int _version;
 
-    private const string EmptyText = "Nog geen gegevens. Verbind je account en synchroniseer om je spullen te zien.";
+    private const string EmptyText = "Connect your account and sync to see your items.";
 
     public InventoryViewModel(InventoryProvider provider, ItemCatalog catalog, Dispatcher dispatcher)
     {
@@ -73,8 +73,8 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
     private static string LocationLabel(StockLocation location) => location.Source switch
     {
         InventorySource.Bank => "Bank",
-        InventorySource.Materials => "Materialen",
-        InventorySource.SharedInventory => "Gedeelde inventaris",
+        InventorySource.Materials => "Materials",
+        InventorySource.SharedInventory => "Shared inventory",
         _ => location.CharacterName,
     };
 
@@ -93,7 +93,7 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StatusText = "Namen en iconen laden…";
+        StatusText = "Loading names and icons…";
         IReadOnlyDictionary<int, ItemInfo> info;
         string? nameError = null;
         try
@@ -104,7 +104,7 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
         {
             // Cache or storage problem: still show the items, just without names.
             info = new Dictionary<int, ItemInfo>();
-            nameError = $"Namen konden niet worden geladen: {ex.Message}";
+            nameError = $"Could not load item names: {ex.Message}";
         }
 
         if (version != _version)
@@ -118,7 +118,7 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
                 var known = info.GetValueOrDefault(s.ItemId);
                 return new InventoryRow(
                     s.ItemId,
-                    known?.Name ?? $"Onbekend item (#{s.ItemId})",
+                    known?.Name ?? $"Unknown item (#{s.ItemId})",
                     known?.IconUrl,
                     s.Total,
                     DescribeLocations(s.Locations));
@@ -126,11 +126,11 @@ public sealed class InventoryViewModel : ObservableObject, IDisposable
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        // Names can be missing offline; say so instead of silently showing "Onbekend item".
+        // Names can be missing offline; say so instead of silently showing "Unknown item".
         StatusText = nameError
             ?? (info.Count < stocks.Count
-                ? $"{_allRows.Count:N0} verschillende items. Sommige namen ontbreken; ze worden bij de volgende synchronisatie opgehaald."
-                : $"{_allRows.Count:N0} verschillende items");
+                ? $"{_allRows.Count:N0} distinct items. Missing names will be fetched on the next sync."
+                : $"{_allRows.Count:N0} distinct items");
 
         ApplyFilter();
     }

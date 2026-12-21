@@ -77,17 +77,17 @@ public class SyncStatusPresenterTests
         var failed = new SyncStatus(SyncPhase.Failed, At, "Geen verbinding.");
 
         Assert.DoesNotContain("verbinding", SyncStatusPresenter.ShortText(failed, true, Culture), StringComparison.Ordinal);
-        Assert.Equal("Synchronisatie mislukt: Geen verbinding.", SyncStatusPresenter.LongText(failed, true, Culture));
+        Assert.Equal("Sync failed: Geen verbinding.", SyncStatusPresenter.LongText(failed, true, Culture));
     }
 
     [Fact]
-    public void The_long_text_keeps_the_wording_the_main_window_always_had()
+    public void The_main_window_describes_each_sync_state_in_English()
     {
-        Assert.Equal("Synchroniseren…", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Syncing), true, Culture));
-        Assert.Equal("Synchronisatie mislukt", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Failed), true, Culture));
-        Assert.StartsWith("Laatst gesynchroniseerd: ", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Succeeded, At), true, Culture), StringComparison.Ordinal);
-        Assert.Equal("Geen API-key ingesteld", SyncStatusPresenter.LongText(SyncStatus.Initial, false, Culture));
-        Assert.Equal("Nog niet gesynchroniseerd", SyncStatusPresenter.LongText(SyncStatus.Initial, true, Culture));
+        Assert.Equal("Syncing…", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Syncing), true, Culture));
+        Assert.Equal("Sync failed", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Failed), true, Culture));
+        Assert.StartsWith("Last sync · ", SyncStatusPresenter.LongText(new SyncStatus(SyncPhase.Succeeded, At), true, Culture), StringComparison.Ordinal);
+        Assert.Equal("No API key", SyncStatusPresenter.LongText(SyncStatus.Initial, false, Culture));
+        Assert.Equal("Not synced yet", SyncStatusPresenter.LongText(SyncStatus.Initial, true, Culture));
     }
 
     [Fact]

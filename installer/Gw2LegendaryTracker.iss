@@ -44,6 +44,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+Filename: "https://raidcore.gg/gw2/guides/tools/nexus/installation"; Description: "Optional - open Nexus setup for managed ArcDPS installation and updates"; Flags: shellexec nowait postinstall unchecked skipifsilent
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]

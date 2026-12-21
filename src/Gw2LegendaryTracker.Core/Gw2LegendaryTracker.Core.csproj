@@ -5,6 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Combat\WeaponIndex.tsv" LogicalName="WeaponIndex.tsv" />
+    <EmbeddedResource Include="Masteries\Insights.tsv" LogicalName="MasteryInsights.tsv" />
     <!-- One source for the AI prompt: the documented file is the one the app uses. -->
     <EmbeddedResource Include="..\..\docs\mastery-plan-prompt.md" LogicalName="Gw2LegendaryTracker.Core.Masteries.MasteryPlanPrompt.md" Link="Masteries\MasteryPlanPrompt.md" />
   </ItemGroup>

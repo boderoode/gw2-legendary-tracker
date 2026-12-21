@@ -39,7 +39,7 @@ public sealed record CollectionView(
 {
     public double Progress => TotalCount == 0 ? 0 : (double)DoneCount / TotalCount;
 
-    public string ProgressText => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(Progress * 100):0}% · {DoneCount}/{TotalCount} stappen");
+    public string ProgressText => string.Create(CultureInfo.CurrentCulture, $"{Math.Round(Progress * 100):0}% · {DoneCount}/{TotalCount} steps");
 
     public CollectionStepView? StepFor(RouteLeg leg) => Parts.SelectMany(p => p.Steps).FirstOrDefault(s => s.Key == leg.Stop.Key);
 }
@@ -79,7 +79,7 @@ public static class CollectionPresenter
             var views = definition.Bits.Select(bit =>
             {
                 var step = located.GetValueOrDefault(bit.Index)
-                    ?? new CollectionStep(definition.AchievementId, bit, bit.Text ?? $"Stap {bit.Index + 1}", null, null, StepLocation.Nowhere("nog niet opgezocht"));
+                    ?? new CollectionStep(definition.AchievementId, bit, bit.Text ?? $"Step {bit.Index + 1}", null, null, StepLocation.Nowhere("location pending"));
                 var state = partDone || doneBits.Contains(bit.Index) ? StepState.Done : locked ? StepState.Locked : StepState.Open;
                 var location = LocationSelector.Choose(step.Location, packMarkers.GetValueOrDefault(step.Key), ownMarks.GetValueOrDefault(step.Key), world);
                 return new CollectionStepView(step, p + 1, state, location);
@@ -121,11 +121,11 @@ public static class CollectionPresenter
     /// <summary>A short name of the source for the screen, so precision is never a guess.</summary>
     public static string SourceText(LocationSource source) => source switch
     {
-        LocationSource.OwnMark => "eigen markering",
+        LocationSource.OwnMark => "personal marker",
         LocationSource.MarkerPack => "marker pack",
         LocationSource.WikiExact => "exact (wiki)",
-        LocationSource.WikiPlace => "in de buurt (wiki)",
-        LocationSource.Zone => "alleen de zone",
-        _ => "geen plek",
+        LocationSource.WikiPlace => "nearby (wiki)",
+        LocationSource.Zone => "zone only",
+        _ => "no location",
     };
 }

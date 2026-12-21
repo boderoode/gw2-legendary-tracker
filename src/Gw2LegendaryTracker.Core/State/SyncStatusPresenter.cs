@@ -12,12 +12,12 @@ public static class SyncStatusPresenter
 
         return status switch
         {
-            { Phase: SyncPhase.Syncing } => "Synchroniseren…",
-            { Phase: SyncPhase.Failed, Error: { } error } => $"Synchronisatie mislukt: {error}",
-            { Phase: SyncPhase.Failed } => "Synchronisatie mislukt",
-            { LastSuccessUtc: { } at } => $"Laatst gesynchroniseerd: {at.ToLocalTime().ToString("t", culture)}",
-            _ when !hasApiKey => "Geen API-key ingesteld",
-            _ => "Nog niet gesynchroniseerd",
+            { Phase: SyncPhase.Syncing } => "Syncing…",
+            { Phase: SyncPhase.Failed, Error: { } error } => $"Sync failed: {error}",
+            { Phase: SyncPhase.Failed } => "Sync failed",
+            { LastSuccessUtc: { } at } => $"Last sync · {at.ToLocalTime().ToString("t", culture)}",
+            _ when !hasApiKey => "No API key",
+            _ => "Not synced yet",
         };
     }
 

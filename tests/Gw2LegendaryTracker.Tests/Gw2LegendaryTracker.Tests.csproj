@@ -26,7 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The studio view model only needs Core and ICommand, so its logic is tested here without Windows. -->
+    <!-- These view models only need Core and ICommand, so their logic is tested here without Windows. -->
+    <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\HomeViewModel.cs" Link="App\HomeViewModel.cs" />
+    <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\HandbookViewModel.cs" Link="App\HandbookViewModel.cs" />
+    <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\InsightsViewModel.cs" Link="App\InsightsViewModel.cs" />
     <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\FashionStudioViewModel.cs" Link="App\FashionStudioViewModel.cs" />
     <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\ObservableObject.cs" Link="App\ObservableObject.cs" />
     <Compile Include="..\..\src\Gw2LegendaryTracker.App\ViewModels\RelayCommand.cs" Link="App\RelayCommand.cs" />

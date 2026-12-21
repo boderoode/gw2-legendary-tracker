@@ -21,6 +21,7 @@ public sealed class OverlayController : IDisposable
     private readonly DispatcherTimer _autoHideTimer;
     private readonly DispatcherTimer _boundsTimer;
     private bool _wasExpanded;
+    private Size? _fullSize;
 
     public OverlayController(AppViewModel viewModel)
     {
@@ -43,6 +44,7 @@ public sealed class OverlayController : IDisposable
 
         _wasExpanded = viewModel.IsExpanded;
         RestoreBounds(viewModel.Overlay.Bounds);
+        ResizeForMode(viewModel.IsExpanded);
     }
 
     public bool IsVisible => _window.IsVisible;
@@ -91,7 +93,7 @@ public sealed class OverlayController : IDisposable
     {
         // An empty name means "everything changed", i.e. settings were replaced. Sync-status updates raise
         // specific names and must not keep the overlay alive.
-        if (!string.IsNullOrEmpty(e.PropertyName))
+        if (!string.IsNullOrEmpty(e.PropertyName) && e.PropertyName != nameof(AppViewModel.IsMiniMeter))
         {
             return;
         }
@@ -107,14 +109,40 @@ public sealed class OverlayController : IDisposable
     /// <summary>Gives the expanded view room, and returns to the compact size when collapsed.</summary>
     private void ResizeForMode(bool expanded)
     {
-        if (expanded == _wasExpanded)
+        if (_viewModel.IsMiniMeter)
+        {
+            if (_fullSize.HasValue) return;
+            _fullSize = new Size(_window.Width, _window.Height);
+            _window.MinWidth = 0;
+            _window.MinHeight = 0;
+            _window.Width = 220;
+            _window.ResizeMode = ResizeMode.NoResize;
+            _window.SizeToContent = SizeToContent.Height;
+            return;
+        }
+
+        var restoring = _fullSize.HasValue;
+        if (_fullSize is { } size)
+        {
+            _window.SizeToContent = SizeToContent.Manual;
+            _window.ResizeMode = ResizeMode.CanResizeWithGrip;
+            _window.MinWidth = 260;
+            _window.MinHeight = 140;
+            _window.Width = size.Width;
+            _window.Height = size.Height;
+            _fullSize = null;
+        }
+        if (!restoring && expanded == _wasExpanded)
         {
             return;
         }
 
-        _wasExpanded = expanded;
-        _window.Width = expanded ? Math.Max(_window.Width, ExpandedWidth) : CompactWidth;
-        _window.Height = expanded ? Math.Max(_window.Height, ExpandedHeight) : CompactHeight;
+        if (expanded != _wasExpanded)
+        {
+            _wasExpanded = expanded;
+            _window.Width = expanded ? Math.Max(_window.Width, ExpandedWidth) : CompactWidth;
+            _window.Height = expanded ? Math.Max(_window.Height, ExpandedHeight) : CompactHeight;
+        }
 
         // Growing must not push the window off the screens, neither to the right nor at the bottom.
         var right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth;
@@ -133,7 +161,7 @@ public sealed class OverlayController : IDisposable
     private void RestartAutoHide()
     {
         _autoHideTimer.Stop();
-        if (_viewModel.Overlay.AutoHideSeconds is { } seconds)
+        if (!_viewModel.IsDpsMode && _viewModel.Overlay.AutoHideSeconds is { } seconds)
         {
             _autoHideTimer.Interval = TimeSpan.FromSeconds(seconds);
             _autoHideTimer.Start();
@@ -156,7 +184,8 @@ public sealed class OverlayController : IDisposable
         _boundsTimer.Stop();
         if (_window.WindowState == WindowState.Normal)
         {
-            _viewModel.SaveOverlayBounds(new OverlayBounds(_window.Left, _window.Top, _window.ActualWidth, _window.ActualHeight));
+            _viewModel.SaveOverlayBounds(new OverlayBounds(_window.Left, _window.Top,
+                _fullSize?.Width ?? _window.ActualWidth, _fullSize?.Height ?? _window.ActualHeight));
         }
     }
 

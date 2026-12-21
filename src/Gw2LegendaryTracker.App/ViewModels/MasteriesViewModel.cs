@@ -83,12 +83,12 @@ public sealed class MasteryStepRow : ObservableObject
 
     public string? LinkToolTip => FirstLink is { } link ? $"Wiki: {link.Label}" : null;
 
-    public string? WaypointToolTip => Waypoint is null ? null : $"Kopieer waypoint {Waypoint}";
+    public string? WaypointToolTip => Waypoint is null ? null : $"Copy waypoint {Waypoint}";
 
     /// <summary>Names for screen readers that say which step a button belongs to.</summary>
-    public string WaypointButtonName => $"Kopieer waypoint van {Title}";
+    public string WaypointButtonName => $"Copy waypoint for {Title}";
 
-    public string LinkButtonName => $"Open de wiki voor {Title}";
+    public string LinkButtonName => $"Open wiki for {Title}";
 
     public MasteryStepState State { get; private set; }
 
@@ -109,7 +109,7 @@ public sealed class MasteryStepRow : ObservableObject
 
     public bool IsHighPriority { get; }
 
-    public string CheckBoxName => $"Klaar: {Title}";
+    public string CheckBoxName => $"Done: {Title}";
 
     public bool IsDone
     {
@@ -171,7 +171,7 @@ public sealed class MasteryPhaseRow : ObservableObject
 
     public IReadOnlyList<MasteryStepRow> Steps { get; private set; }
 
-    public string AccessibleName => $"Fase {Title}, {ProgressText}";
+    public string AccessibleName => $"Phase {Title}, {ProgressText}";
 
     /// <summary>Takes over new progress; the step list is only replaced when other steps are visible, so focus stays put.</summary>
     public void Update(MasteryPhaseView view, IReadOnlyList<MasteryStepRow> steps)
@@ -211,13 +211,13 @@ public sealed record MasteryRegionRow(string Region, string PointsText, IReadOnl
 /// <summary>A phase in the overlay's overview: how far along it is, and whether it is the one to work on now.</summary>
 public sealed record MasteryPhaseOverviewRow(string Title, string ProgressText, double Progress, bool IsCurrent)
 {
-    public string AccessibleName => IsCurrent ? $"Fase {Title}, {ProgressText}, huidige fase" : $"Fase {Title}, {ProgressText}";
+    public string AccessibleName => IsCurrent ? $"Phase {Title}, {ProgressText}, current phase" : $"Phase {Title}, {ProgressText}";
 }
 
 /// <summary>The Masteries tab: the imported plan as steps, the progress per region, and import/export of the plan.</summary>
 public sealed class MasteriesViewModel : ObservableObject, IDisposable
 {
-    public const string AllRegions = "Alle regio's";
+    public const string AllRegions = "All regions";
 
     private static readonly TimeSpan OverlayNoticeDuration = TimeSpan.FromSeconds(4);
 
@@ -271,6 +271,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
         _backupFolder = backupFolder;
         _dispatcher = dispatcher;
         _time = time ?? TimeProvider.System;
+        Insights = new InsightsViewModel(_time, Services.LinkOpener.Open);
         _overlayNoticeTimer = new DispatcherTimer(OverlayNoticeDuration, DispatcherPriority.Background, OnOverlayNoticeTimerTick, dispatcher)
         {
             IsEnabled = false,
@@ -283,7 +284,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
 
         CopyPromptCommand = new RelayCommand(CopyPrompt);
         CopyWaypointCommand = new RelayCommand<string>(waypoint =>
-            Copy(waypoint, $"Waypoint {waypoint} gekopieerd. Plak hem in de chat van het spel."));
+            Copy(waypoint, $"Waypoint {waypoint} copied. Paste it into game chat."));
         OverlayCopyWaypointCommand = new RelayCommand<string>(waypoint =>
             ClipboardRequested?.Invoke(this, new ClipboardRequest(
                 waypoint,
@@ -299,6 +300,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
     }
 
     public ICommand DismissMessageCommand { get; }
+    public InsightsViewModel Insights { get; }
 
     /// <summary>The view puts the text on the clipboard (only the view may touch it).</summary>
     public event EventHandler<ClipboardRequest>? ClipboardRequested;
@@ -333,7 +335,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
     public bool HasPlanSummary => PlanSummary.Length > 0;
 
     public string AssumptionsText => _plans.Plan is { Assumptions.Count: > 0 } plan
-        ? "Aannames: " + string.Join(" · ", plan.Assumptions)
+        ? "Assumptions: " + string.Join(" · ", plan.Assumptions)
         : string.Empty;
 
     public bool HasAssumptions => AssumptionsText.Length > 0;
@@ -366,9 +368,12 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
 
     public bool HasNextStep => _nextStep is not null;
 
-    public string NextStepEmptyText => _summary is { TotalCount: > 0 } summary && summary.DoneCount == summary.TotalCount
-        ? "Alle stappen zijn klaar. Vraag de AI om een vervolgplan."
-        : "Er is nu geen stap beschikbaar: alle open stappen wachten op een andere stap.";
+    public string NextStepEmptyText => _summary switch
+    {
+        null => "Import a mastery plan to see your first step here.",
+        { TotalCount: > 0 } summary when summary.DoneCount == summary.TotalCount => "Plan complete. Choose another activity or open your plan to start a new one.",
+        _ => "The remaining steps have prerequisites. Check your plan to see what’s missing.",
+    };
 
     public IReadOnlyList<MasteryPhaseRow> Phases
     {
@@ -450,11 +455,11 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
                 : null;
             return status.State switch
             {
-                MasterySyncState.Succeeded => $"Mastery-voortgang bijgewerkt op {last}.",
-                MasterySyncState.Failed when last is not null => $"Mastery-voortgang ophalen is mislukt: {status.Error} Je ziet de gegevens van {last}.",
-                MasterySyncState.Failed => $"Mastery-voortgang ophalen is mislukt: {status.Error}",
-                MasterySyncState.NoPermission => "Je API-key mag je mastery-voortgang niet lezen; je vinkt stappen zelf af.",
-                _ => "Je mastery-voortgang is nog niet opgehaald. Koppel je account en synchroniseer, of vink stappen zelf af.",
+                MasterySyncState.Succeeded => $"Last mastery sync {last}.",
+                MasterySyncState.Failed when last is not null => $"Could not sync masteries: {status.Error} Last update {last}.",
+                MasterySyncState.Failed => $"Could not sync masteries: {status.Error}",
+                MasterySyncState.NoPermission => "Your key lacks progression access. Check off steps manually.",
+                _ => "Connect your account or check off steps manually.",
             };
         }
     }
@@ -661,6 +666,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Insights.Cancel();
         _overlayNoticeTimer.Stop();
         _plans.Changed -= OnDataChanged;
         _catalog.Changed -= OnDataChanged;
@@ -716,6 +722,7 @@ public sealed class MasteriesViewModel : ObservableObject, IDisposable
         var plan = _plans.Plan;
         var definitions = _catalog.Definitions;
         var progress = _progress.Progress;
+        Insights.Update(progress, plan);
         Regions = [.. MasteryPlanPresenter.Regions(progress, definitions).Select(r => new MasteryRegionRow(
             r.DisplayName,
             r.PointsText,

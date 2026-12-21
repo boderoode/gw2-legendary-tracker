@@ -23,12 +23,12 @@ public sealed class MasteryPlanPresenterTests
 
         Assert.Equal(1, summary.DoneCount);
         Assert.Equal(3, summary.TotalCount);
-        Assert.Equal("33% · 1/3 stappen", summary.ProgressText);
+        Assert.Equal("33% · 1/3 steps", summary.ProgressText);
         Assert.Equal("33%", summary.PercentText);
-        Assert.Equal("1/3 stappen", summary.CountText);
-        Assert.Equal("Nog ongeveer 1 u, plus 1 stap zonder schatting", summary.RemainingText);
+        Assert.Equal("1/3 steps", summary.CountText);
+        Assert.Equal("About 1 h, plus 1 step without an estimate", summary.RemainingText);
         Assert.Equal(["Jade"], summary.Regions);
-        Assert.Equal("1/2 stappen", summary.Phases[0].ProgressText);
+        Assert.Equal("1/2 steps", summary.Phases[0].ProgressText);
         Assert.Equal(0.5, summary.Phases[0].Progress);
     }
 
@@ -41,10 +41,10 @@ public sealed class MasteryPlanPresenterTests
 
         Assert.Equal("End of Dragons · Seitung Province", first.WhereText);
         Assert.Equal("30 min", first.TimeText);
-        Assert.Equal("Beschikbaar", first.StatusText);
-        Assert.Equal("Geblokkeerd", second.StatusText);
-        Assert.Equal("Wacht op: Skiff level 1", second.WaitingText);
-        Assert.Equal("1 u", second.TimeText);
+        Assert.Equal("Available", first.StatusText);
+        Assert.Equal("Locked", second.StatusText);
+        Assert.Equal("Requires: Skiff level 1", second.WaitingText);
+        Assert.Equal("1 h", second.TimeText);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class MasteryPlanPresenterTests
 
         var summary = Summarize(MasteryTestData.Plan(), progress, new() { ["s1"] = false });
 
-        Assert.Equal("Beschikbaar · handmatig aangepast", summary.Phases[0].Steps[0].StatusText);
+        Assert.Equal("Available · manual override", summary.Phases[0].Steps[0].StatusText);
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public sealed class MasteryPlanPresenterTests
         var summary = Summarize(MasteryTestData.Plan(), overrides: new() { ["s1"] = true, ["s2"] = true, ["s3"] = true });
 
         Assert.Null(summary.NextStep);
-        Assert.Equal("Alle stappen zijn klaar", summary.RemainingText);
-        Assert.Equal("100% · 3/3 stappen", summary.ProgressText);
+        Assert.Equal("All steps complete", summary.RemainingText);
+        Assert.Equal("100% · 3/3 steps", summary.ProgressText);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class MasteryPlanPresenterTests
 
         var phase = Assert.Single(filtered);
         Assert.Equal("p2", phase.Phase.Id);
-        Assert.Equal("1/1 stap", Summarize(MasteryTestData.Plan(), overrides: new() { ["s3"] = true }).Phases[1].ProgressText);
+        Assert.Equal("1/1 step", Summarize(MasteryTestData.Plan(), overrides: new() { ["s3"] = true }).Phases[1].ProgressText);
     }
 
     [Fact]
@@ -122,9 +122,9 @@ public sealed class MasteryPlanPresenterTests
         var jade = regions[1];
         Assert.Equal(20, jade.Earned);
         Assert.Equal(12, jade.Spent);
-        Assert.Equal("20 punten verdiend, 12 uitgegeven", jade.PointsText);
+        Assert.Equal("20 points earned, 12 spent", jade.PointsText);
         Assert.Equal(["Skiff 2/2", "Jade Bot 0/1"], jade.Tracks.Select(t => $"{t.Name} {t.Text}"));
-        Assert.Equal("Nog geen punten", regions[0].PointsText);
+        Assert.Equal("No points yet", regions[0].PointsText);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class MasteryPlanPresenterTests
     {
         var regions = MasteryPlanPresenter.Regions(progress: null, MasteryTestData.Definitions, Dutch);
 
-        Assert.All(regions, r => Assert.Equal("Punten onbekend", r.PointsText));
+        Assert.All(regions, r => Assert.Equal("Points unknown", r.PointsText));
         Assert.All(regions.SelectMany(r => r.Tracks), t => Assert.Equal(0, t.Trained));
     }
 
@@ -198,8 +198,8 @@ public sealed class MasteryPlanPresenterTests
     [Theory]
     [InlineData(0, "0 min")]
     [InlineData(45, "45 min")]
-    [InlineData(60, "1 u")]
-    [InlineData(200, "3 u 20 min")]
+    [InlineData(60, "1 h")]
+    [InlineData(200, "3 h 20 min")]
     public void Minutes_are_formatted(int minutes, string expected) =>
         Assert.Equal(expected, MasteryPlanPresenter.FormatMinutes(minutes, Dutch));
 }

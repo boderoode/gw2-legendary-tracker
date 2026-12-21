@@ -146,7 +146,10 @@ public sealed class SyncService
                 await _collections.RefreshAsync(key, token.Permissions, cancellationToken).ConfigureAwait(false);
             }
 
-            _state.ReportSyncStatus(new SyncStatus(SyncPhase.Succeeded, snapshot.CapturedUtc));
+            _state.ReportSyncStatus(new SyncStatus(SyncPhase.Succeeded, snapshot.CapturedUtc)
+            {
+                PersonalFractalLevel = snapshot.PersonalFractalLevel,
+            });
         }
         catch (OperationCanceledException)
         {
