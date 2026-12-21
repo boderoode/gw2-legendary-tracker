@@ -7,7 +7,7 @@ Open [the release page](../website/index.html) locally. The site reads public Gi
 1. Review and merge the website directory and .do/app.yaml into main on boderoode/gw2-legendary-tracker. The site can be released independently of the desktop code.
 2. Connect that repository to DigitalOcean App Platform and authenticate doctl locally. Check the target team, existing apps and pricing before creating resources.
 3. For the first deployment only, run `doctl apps create --spec .do/app.yaml` from the repository root. The spec selects Amsterdam and enables deployment from main. Use the existing app for subsequent updates.
-4. Open the assigned HTTPS address and check the installer, ZIP, checksum file and release history. Check the GitHub fallback with JavaScript disabled.
+4. Open the assigned HTTPS address and check the installer, checksum file and release history. With JavaScript disabled, verify the static links still download the matching .exe directly.
 
 ## Desktop releases
 

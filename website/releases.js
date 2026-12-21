@@ -18,8 +18,7 @@ function downloads(release) {
   if (!stable(release) || !Array.isArray(release.assets)) return [];
   const version = release.tag_name.slice(1);
   const names = [
-    ["Gw2LegendaryTracker-Setup-" + version + ".exe", "Download v" + version + " voor Windows"],
-    ["Gw2LegendaryTracker-" + version + "-win-x64.zip", "Portable ZIP"],
+    ["Gw2LegendaryTracker-Setup-" + version + ".exe", "Download v" + version + " (.exe) ↓"],
     ["SHA256SUMS.txt", "SHA-256"]
   ];
   return names.flatMap(([name, label]) => {
@@ -33,6 +32,7 @@ function downloads(release) {
 function link(url, label) {
   const a = document.createElement("a");
   a.href = url;
+  a.download = "";
   a.textContent = label;
   return a;
 }
@@ -60,19 +60,25 @@ async function showLatest() {
 }
 
 async function showHistory() {
-  const releases = (await read("?per_page=30")).filter(stable).slice(0, 10);
-  if (!releases.length) return;
-  const rows = releases.map(release => {
+  const releases = await read("?per_page=100");
+  const rows = [];
+  for (const release of releases) {
+    const installer = downloads(release).find(file => file.installer);
+    if (!installer) continue;
     const row = document.createElement("li");
+    const version = document.createElement("b");
+    version.textContent = release.tag_name;
     const text = document.createElement("span");
     const date = document.createElement("time");
     date.dateTime = release.published_at;
     date.textContent = new Date(release.published_at).toLocaleDateString("nl-NL", {dateStyle:"medium"});
-    text.textContent = descriptions[release.tag_name] ?? release.name ?? "Wijzigingen bekijken";
-    row.append(link(home + "/tag/" + release.tag_name, release.tag_name), text, date);
-    return row;
-  });
-  document.getElementById("history").replaceChildren(...rows);
+    text.textContent = descriptions[release.tag_name] ?? release.name ?? "Windows x64";
+    const button = link(installer.url, "Download .exe ↓");
+    button.setAttribute("aria-label", installer.label);
+    row.append(version, text, date, button);
+    rows.push(row);
+  }
+  if (rows.length) document.getElementById("history").replaceChildren(...rows);
 }
 
 // The HTML links remain usable if GitHub is unavailable or rate-limited.

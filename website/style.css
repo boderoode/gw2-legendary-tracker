@@ -25,7 +25,9 @@ aside { color: #b6c8c9; margin: 1.6rem 0 3.2rem; border-left: 2px solid #d5ab73;
 strong { color: #f3d9aa }
 ul { padding: 0; list-style: none }
 li { border-top: 1px solid #263941; padding: 1.2rem 0; color: #d3dfe1 }
-li a { font-weight: 650; min-width: 5rem }
+li b { min-width: 5rem }
+li a { font-weight: 650; padding: .42rem .8rem; border: 1px solid #377879; border-radius: 8px; margin-left: auto }
+li a:hover { background: #19363d; text-decoration: none }
 li span { flex: 1 }
 time, footer { font-size: .88rem; color: #aec4c9 }
 details { padding: 1rem 1.3rem; background: #11252e; border-radius: 10px; overflow-wrap: anywhere }
