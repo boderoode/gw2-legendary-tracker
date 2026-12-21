@@ -7,6 +7,48 @@ namespace Gw2LegendaryTracker.Tests;
 public sealed class PracticeTests
 {
     [Fact]
+    public void Paced_firebrand_opener_preserves_both_simultaneous_actions_and_resumes_on_chapter()
+    {
+        PracticeStep[] steps = [new(9187, "Purging Flames", 0), new(45082, "Flame Rush", 82),
+            new(40624, "Symbol of Vengeance", 524), new(45082, "Flame Rush", 682),
+            new(9104, "Zealot's Flame", 682), new(44364, "Tome of Justice", 919),
+            new(40635, "Igniting Burst", 1324), new(42924, "Flame Surge", 1642)];
+        var plan = new PracticePlan("Firebrand", "Report", steps, [])
+        {
+            Utilities = [steps[0], new(46148, "Mantra of Flame", 0) { FlipSkill = 45082 }, new(9151, "Signet", 0)]
+        };
+        var library = new PracticeLibrary();
+        Assert.Equal(["7", "8", "2", "8", "4", "F1", "2", "8"], steps.Select(s => library.Key(plan, s)));
+        var clock = new PracticeClock(steps, 0, 7, 100, paced: true);
+        clock.SetSpeed(.75, 0);
+        clock.Play(0);
+        for (var i = 0; i < 5; i++)
+        {
+            clock.Tick(i * 800 + 799);
+            Assert.Equal(i, clock.Index);
+            clock.Tick((i + 1) * 800);
+            Assert.Equal(i + 1, clock.Index);
+        }
+        var axe = new WeaponBar("Axe", "Torch");
+        var tome = new WeaponBar(WeaponBar.Justice, WeaponBar.Justice);
+        Assert.True(tome.Completes(axe, steps[clock.Index]));
+        clock.Advance(4200);
+        Assert.Equal(6, clock.Index);
+        Assert.False(tome.Completes(axe, steps[clock.Index]));
+        Assert.Null(tome.Requirement(steps[clock.Index]));
+        clock.Tick(4999);
+        Assert.Equal(6, clock.Index);
+        clock.Tick(9000);
+        Assert.Equal(7, clock.Index);
+        Assert.False(clock.Finished);
+        library.HudKeys["F1"] = "M4";
+        Assert.Equal("M4", library.Key(plan, axe.TomeAction(steps[6])!));
+        Assert.Equal("M4", library.Key(plan, tome.TomeAction(steps[2])!));
+        Assert.Null(WeaponBar.Unknown.TomeAction(steps[6]));
+        Assert.Null(tome.TomeAction(steps[6]));
+    }
+
+    [Fact]
     public void Timed_cue_waits_for_existing_recharge_and_ignores_a_fresh_cast()
     {
         var clock = new PracticeClock([new(1, "A", 0), new(2, "B", 300)], 0, 1, 200);

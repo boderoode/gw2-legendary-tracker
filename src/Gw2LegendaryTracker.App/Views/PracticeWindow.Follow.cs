@@ -31,6 +31,7 @@ public partial class PracticeWindow
         Follow.IsEnabled = _library.AutoHud && _plan != null && _plan.Source != "Manual";
         var follow = Follow.IsEnabled && Follow.IsChecked == true;
         Speed.IsEnabled = !follow;
+        Paced.IsEnabled = !follow && _plan?.Source != "Manual";
         if (_clock != null) _clock.Follow = follow;
         if (follow && _previousStatus == null) _previousStatus = Status.Text;
         if (!follow && _previousStatus != null)

@@ -370,9 +370,13 @@ public partial class PracticeWindow
             HudIndicator.Text = $"{profession?.Name ?? "GW2"} · {_weapons.Label}";
             HudStatus.Text = $"{scan.Values.Count} slots · " + (_library.HudKeys.Count > 0 ? $"{_library.HudKeys.Count} key labels · " : "") +
                 (values.Count == 0 ? "No confirmed digits. A dash means unknown." : string.Join("   ", values));
-            if (changed && previous != null && _clock is { Playing: true, Follow: true } &&
+            if (changed && previous != null && _clock is { Playing: true } clock &&
+                (clock.Follow || Paced.IsChecked == true) &&
                 _weapons.Completes(previous, _steps[_clock.Index]))
-                AdvancePractice("Bar change");
+            {
+                if (clock.Follow) AdvancePractice("Bar change");
+                else clock.Advance(Now);
+            }
             else ReadSignals(scan, now);
             Display();
         }

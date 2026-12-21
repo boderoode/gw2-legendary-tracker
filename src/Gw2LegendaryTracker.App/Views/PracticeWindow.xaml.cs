@@ -278,6 +278,7 @@ public partial class PracticeWindow : Window
     }
 
     private void FilterAutos(object sender, RoutedEventArgs e) => ResetSteps();
+    private void ChangePacing(object sender, RoutedEventArgs e) => ResetSteps(preserve: true);
     private void SetRepeat(object sender, RoutedEventArgs e) { if (_clock != null) _clock.Loop = Repeat.IsChecked == true; Display(); }
     private void ChangeSpeed(object sender, SelectionChangedEventArgs e) => _clock?.SetSpeed((Speed.SelectedIndex + 1) * 0.25, Now);
     private void AllSteps(object sender, RoutedEventArgs e) => Range(0, _steps.Length - 1);
@@ -288,7 +289,8 @@ public partial class PracticeWindow : Window
     {
         if (_plan == null || first < 0 || last < first || last >= _steps.Length) return;
         Pause();
-        _clock = new PracticeClock(_steps, first, last, _plan.LastDelayMs) { Loop = Repeat.IsChecked == true };
+        _clock = new PracticeClock(_steps, first, last, _plan.LastDelayMs,
+            paced: Paced.IsChecked == true && _plan.Source != "Manual") { Loop = Repeat.IsChecked == true };
         ConfigureFollow();
         _clock.SetSpeed((Speed.SelectedIndex + 1) * 0.25, Now);
         RangeLabel.Text = $"Steps {first + 1}–{last + 1}";
@@ -365,17 +367,21 @@ public partial class PracticeWindow : Window
         var next = _clock.Next is int n ? _steps[n] : null;
         var cd = LiveCooldown(current);
         var nextCd = LiveCooldown(next);
-        string Key(PracticeStep step) => _library.Key(_plan, step) is { Length: > 0 } key ? key : "?";
+        string Key(PracticeStep step) => _library.Key(_plan, step) is { Length: > 0 } key ? key :
+            step.Slot == "Swap" ? "Swap" : "Set key";
         var hint = WeaponHint(current);
+        var transition = hint == null ? null : _weapons.TomeAction(current);
+        if (hint != null) nextCd = null;
         var nextHint = WeaponHint(next);
         _clock.WaitingForWeapon = hint != null;
         _clock.ObserveRecharge(_library.WaitForRecharge && cd.HasValue && !current.Auto &&
             current.Slot is not ("Swap" or "Conditional"), Now);
-        NowKey.Text = hint == null ? Key(current) : "—";
-        HighlightProfession(current, next);
+        NowKey.Text = hint == null ? Key(current) : transition != null ? Key(transition) :
+            hint.StartsWith("Switch", StringComparison.Ordinal) ? "Swap" : "Wait";
+        HighlightProfession(transition ?? current, hint == null ? next : current);
         Current.Text = hint ?? current.Name;
-        NextKey.Text = next == null || nextHint != null ? "—" : Key(next);
-        Upcoming.Text = nextHint ?? next?.Name ?? "End";
+        NextKey.Text = hint != null ? Key(current) : next == null || nextHint != null ? "—" : Key(next);
+        Upcoming.Text = hint != null ? current.Name : nextHint ?? next?.Name ?? "End";
         NowBadge.Background = cd.HasValue || hint != null ? Cooling : CurrentSlot;
         Counter.Foreground = cd.HasValue ? Cooling : CurrentSlot;
         NextHeading.Foreground = nextCd.HasValue ? Cooling : NextSlot;
@@ -392,9 +398,10 @@ public partial class PracticeWindow : Window
         if (hint != null)
         {
             Counter.Text = $"{_weapons.Label} · {current.Name}";
-            _strip?.ShowWeaponHint(_weapons.Label, hint);
+            _strip?.ShowWeaponHint(current.Name);
         }
-        ShowHighlights(current, next, cd, nextCd);
+        if (transition != null) ShowHighlights(transition, null, null, null);
+        else ShowHighlights(current, next, cd, nextCd);
         if (Sequence.SelectedIndex == index) return;
         _changing = true;
         Sequence.SelectedIndex = index;

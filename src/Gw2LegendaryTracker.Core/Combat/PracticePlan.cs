@@ -125,17 +125,20 @@ public sealed class PracticeClock
     public bool Finished { get; private set; }
     public int? Next => Index < Last ? Index + 1 : Loop ? First : null;
 
-    public PracticeClock(PracticeStep[] steps, int first, int last, int lastDelayMs)
+    private readonly bool _paced;
+    public PracticeClock(PracticeStep[] steps, int first, int last, int lastDelayMs, bool paced = false)
     {
         ArgumentNullException.ThrowIfNull(steps);
         if (first < 0 || first >= steps.Length || last < first || last >= steps.Length)
             throw new ArgumentOutOfRangeException(nameof(first));
         First = Index = first;
+        _paced = paced;
+        var minimum = paced ? 600 : 1;
         Last = last;
         _offsets = new double[last - first + 1];
         for (var i = first + 1; i <= last; i++)
-            _offsets[i - first] = _offsets[i - first - 1] + Math.Max(1, steps[i].TimeMs - steps[i - 1].TimeMs);
-        _period = _offsets[^1] + Math.Max(1, last + 1 < steps.Length ? steps[last + 1].TimeMs - steps[last].TimeMs : lastDelayMs);
+            _offsets[i - first] = _offsets[i - first - 1] + Math.Max(minimum, steps[i].TimeMs - steps[i - 1].TimeMs);
+        _period = _offsets[^1] + Math.Max(minimum, last + 1 < steps.Length ? steps[last + 1].TimeMs - steps[last].TimeMs : lastDelayMs);
     }
 
     public void Seek(int position, long now)
@@ -192,6 +195,12 @@ public sealed class PracticeClock
         }
         _elapsed += (now - _last) * Speed;
         _last = now;
+        // A slow frame must not skip the next instruction in paced practice.
+        if (_paced && _elapsed >= (Index < Last ? _offsets[Index + 1 - First] : _period))
+        {
+            Advance(now);
+            return;
+        }
         if (_elapsed >= _period && !Loop)
         {
             Index = Last;

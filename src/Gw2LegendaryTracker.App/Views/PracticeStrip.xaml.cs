@@ -75,12 +75,10 @@ public partial class PracticeStrip : Window
     }
 
     private void Play(object sender, RoutedEventArgs e) => Toggle?.Invoke(this, EventArgs.Empty);
-    internal void ShowWeaponHint(string active, string hint)
+    internal void ShowWeaponHint(string queued)
     {
-        State.Text = active;
+        State.Text = "NEXT · " + queued;
         State.Foreground = CurrentButton.Background = System.Windows.Media.Brushes.Orange;
-        KeyNow.Text = hint.StartsWith("Switch", StringComparison.Ordinal) ? "Swap" : "?";
-        Skill.Text = hint;
     }
     internal void ShowFollow(string mode, bool canAdvance)
     {

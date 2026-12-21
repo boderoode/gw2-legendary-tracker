@@ -109,6 +109,8 @@
         </Expander.Header>
         <StackPanel>
          <CheckBox x:Name="HudEnabled" Content="Read visible timers and key labels automatically" Click="ToggleHud" Margin="0,5"/>
+         <CheckBox x:Name="Paced" Content="Space out fast actions in timed practice" IsChecked="True" Click="ChangePacing" Margin="0,5"
+                   ToolTip="Each imported action gets at least 0.6 seconds at 100% speed. Turn off to replay the recorded timing."/>
          <CheckBox x:Name="WaitForRecharge" Content="Wait for cooldowns in timed practice" Click="ToggleRecharge" Margin="0,5"
                    IsEnabled="{Binding IsChecked, ElementName=HudEnabled}"
                    ToolTip="Wait only if a cooldown is visible when the step starts. Turn off for skills with charges."/>

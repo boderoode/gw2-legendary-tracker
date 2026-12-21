@@ -65,6 +65,17 @@ public sealed record WeaponBar(string? Main, string? Off)
         return step.Slot == "Swap" && Main != Justice && previous.Main != Justice && !Kit(previous.Main);
     }
 
+    public PracticeStep? TomeAction(PracticeStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        if (Main == null || Off == null || WeaponIndex.Lookup(step.Id) is not { } target) return null;
+        if (target.Weapon == Justice && Main != Justice)
+            return new(44364, "Open Tome of Justice", 0, "Profession_1");
+        if (target.Weapon != Justice && Main == Justice)
+            return new(41380, "Stow tome", 0, "Profession_1");
+        return null;
+    }
+
     public string? Requirement(PracticeStep step)
     {
         ArgumentNullException.ThrowIfNull(step);

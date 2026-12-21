@@ -58,7 +58,7 @@ public sealed class AutoHudTests
         var plan = new PracticePlan("Firebrand", "Guide", [tome], []);
         var icon = new HudIcon("F1", 42, 84, 34);
         var layout = new HudLayout(55, [icon]);
-        Assert.Equal("F1?", library.Highlight(plan, layout, tome, null)?.Key);
+        Assert.Equal("Slot F1", library.Highlight(plan, layout, tome, null)?.Key);
         library.HudKeys["F1"] = "M4";
         var cue = library.Highlight(plan, layout, tome, 1.5m);
         Assert.NotNull(cue);

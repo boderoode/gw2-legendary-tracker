@@ -126,8 +126,8 @@ public sealed partial class PracticeLibrary
             "Timed practice. Check that the visible weapon or kit matches this step.";
         var key = Key(plan, step);
         if (key == slot && !HudKeys.ContainsKey(slot) && !plan.Bindings.ContainsKey(step.Id))
-            key += "?";
-        return new SkillCue(icon, key.Length == 0 ? "?" : key, step.Name, tip, seconds);
+            key = "Slot " + slot;
+        return new SkillCue(icon, key.Length == 0 ? "Set key" : key, step.Name, tip, seconds);
     }
 
     public void AssignUtility(PracticePlan plan, int index, int skill)
