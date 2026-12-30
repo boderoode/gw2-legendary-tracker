@@ -41,6 +41,7 @@ public enum LocationSource
 
     /// <summary>Not tied to a place in the open world: combining, crafting, drops, instances.</summary>
     None,
+    RouteArea,
 }
 
 /// <summary>Where to go for a step. Coordinates are continent coordinates of floor 1 (as <c>/v2/continents</c>).</summary>

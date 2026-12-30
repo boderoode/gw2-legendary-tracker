@@ -79,6 +79,7 @@ public sealed record RouteStopRow(int Number, CollectionStepRow Step, string? Te
     public bool HasTeleport => TeleportText is not null;
 
     public bool HasMapHeader => MapHeader is not null;
+    public string? Directions { get; init; }
 }
 
 public sealed record MarkerPackRow(string Name, string CountText);
@@ -231,6 +232,8 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
 
             _locating?.Cancel();
             _selected = value;
+            _guideKey = null;
+            _priority = null;
             RaisePropertyChanged(nameof(SelectedGroup));
             RaisePropertyChanged(nameof(HasSelection));
             RaisePropertyChanged(nameof(HasNoSelection));
@@ -271,6 +274,9 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     }
 
     public bool HasRoute => _route.Count > 0;
+    public bool ShowWorldPath { get; set; }
+    public IReadOnlyList<System.Numerics.Vector3>? ActiveTrail { get; private set; }
+    public bool UsesWiki => _selected?.Group.Independent != true;
 
     public IReadOnlyList<CollectionStepRow> Elsewhere
     {
@@ -281,7 +287,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     public bool HasElsewhere => _elsewhere.Count > 0;
 
     /// <summary>Some parts of the selected collection have no places yet.</summary>
-    public bool NeedsLocating => _selected is not null && _selected.Group.Parts.Any(p => !_steps.ContainsKey(p.AchievementId)) && !IsLocating;
+    public bool NeedsLocating => UsesWiki && _selected is not null && _selected.Group.Parts.Any(p => !_steps.ContainsKey(p.AchievementId)) && !IsLocating;
 
     public bool IsLocating => _locating is not null;
 
@@ -331,6 +337,37 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     }
 
     public bool HasNext => _next is not null;
+
+    private string? _guideKey;
+    private string? _priority;
+    private bool _allowWaypointAdvance;
+
+    public void StartAt(RouteStopRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        _priority = row.Step.Key;
+        _guideKey = null;
+        Rebuild();
+    }
+    private int _guideIndex;
+    private IReadOnlyList<CollectionStep> _guide = [];
+    public bool HasGuide => _guide.Count > 1;
+    public string GuideLabel => $"Stop {_guideIndex + 1} / {_guide.Count}";
+    public bool CanGoBack => _guideIndex > 0;
+    public bool CanGoForward => _guideIndex + 1 < _guide.Count;
+
+    public void MoveGuide(int change)
+    {
+        if (Next is not { } current || !HasGuide) return;
+        if (change != 0) _allowWaypointAdvance = false;
+        _guideIndex = Math.Clamp(_guideIndex + change, 0, _guide.Count - 1);
+        var step = _guide[_guideIndex];
+        Next = current with { View = current.View with { Step = step, Location = step.Location } };
+        UpdateCompass();
+        RaisePropertyChanged(nameof(GuideLabel));
+        RaisePropertyChanged(nameof(CanGoBack));
+        RaisePropertyChanged(nameof(CanGoForward));
+    }
 
     public double CompassAngle => _compass.Angle ?? 0;
 
@@ -421,7 +458,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         {
             var result = await Task.Run(() => TacoPackReader.Read(path));
             await _marks.ReplacePackAsync(result.Pack, result.Markers);
-            var collections = _catalog.Collections.Select(c => c.Definition.AchievementId).ToHashSet();
+            var collections = _allGroups.SelectMany(g => g.Group.Parts).Select(p => p.AchievementId).ToHashSet();
             var forCollections = result.Markers.Where(m => collections.Contains(m.AchievementId)).Select(m => m.Key).Distinct().Count();
             var skipped = result.SkippedFiles > 0 ? string.Create(CultureInfo.CurrentCulture, $" {result.SkippedFiles} bestand(en) in het pack waren onleesbaar en zijn overgeslagen.") : string.Empty;
             Report(false, string.Create(
@@ -455,7 +492,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
 
     private void OnCatalogChanged(object? sender, EventArgs e) => _dispatcher.InvokeAsync(() =>
     {
-        _allGroups = [.. CollectionGroups.Group(_catalog.Collections).Select(g => new CollectionGroupRow(g))];
+        _allGroups = [.. ReturnJourney.Selection.Concat(CollectionGroups.Group(_catalog.Collections)).Select(g => new CollectionGroupRow(g))];
         RaisePropertyChanged(nameof(HasNoGroups));
         ApplySearch();
         if (_selected is null && _state.Settings.SelectedCollection is { } stored)
@@ -479,6 +516,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         Groups = term.Length == 0
             ? _allGroups
             : [.. _allGroups.Where(g => g.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || g.Group.Category.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || g.Group.Parts.Any(p => p.Name.Contains(term, StringComparison.OrdinalIgnoreCase)))];
     }
 
@@ -517,6 +555,11 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     private async Task LoadStepsAsync()
     {
         _steps.Clear();
+        if (!UsesWiki)
+        {
+            Rebuild();
+            return;
+        }
         if (_selected is { } selected)
         {
             try
@@ -542,7 +585,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
 
     private async Task LocateAsync(bool force)
     {
-        if (_selected is not { } selected || IsLocating)
+        if (_selected is not { } selected || IsLocating || !UsesWiki)
         {
             return;
         }
@@ -602,6 +645,8 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
             Route = [];
             Elsewhere = [];
             Next = null;
+            ActiveTrail = null;
+            _guide = [];
             OverlayRoute = [];
             UpdateCompass();
             RaiseAllPropertiesChanged();
@@ -610,6 +655,13 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
 
         var start = _link.State == GameLinkState.Live ? _link.Position!.ToRouteStart() : null;
         _routeMapId = start?.MapId;
+        if (selected.Group.Independent)
+        {
+            foreach (var task in selected.Group.Parts)
+            {
+                _steps[task.AchievementId] = [ReturnJourney.Locate(selected.Group, task, world)];
+            }
+        }
         var own = _marks.OwnMarks;
         var view = _view = CollectionPresenter.Build(selected.Group, _steps, _progress.Progress, own, _marks.PackMarkerByStep, world, start);
         CollectionStepRow Row(CollectionStepView step) => new(step, own.ContainsKey(step.Key));
@@ -618,17 +670,34 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         var rows = view.Parts.SelectMany(p => p.Steps).ToDictionary(s => s.Key, Row);
         var route = new List<RouteStopRow>();
         int? map = null;
-        foreach (var leg in view.Route)
+        if (!view.Route.Any(l => l.Stop.Key == _priority)) _priority = null;
+        foreach (var leg in view.Route.OrderByDescending(l => l.Stop.Key == _priority))
         {
             var step = rows[leg.Stop.Key];
             var header = leg.Stop.MapId != map ? step.View.Location.MapName ?? "?" : null;
             map = leg.Stop.MapId;
-            route.Add(new RouteStopRow(route.Count + 1, step, leg.Teleport is { } t ? $"Travel to {t.Name}" : null, header));
+            var directions = selected.Group.Independent && step.View.Location.Source == LocationSource.RouteArea
+                ? ReturnRoutes.Build(step.View.Step, world) : [];
+            route.Add(new RouteStopRow(route.Count + 1, step, leg.Teleport is { } t ? $"Travel to {t.Name}" : null, header)
+            {
+                Directions = directions.Count > 1 ? string.Join(Environment.NewLine, directions.Select((s, i) => $"{i + 1}. {s.Hint}")) : null,
+            });
         }
 
         Route = route;
         Elsewhere = [.. view.Elsewhere.Select(s => rows[s.Key])];
-        Next = view.Next is { } next ? rows[next.Key] : null;
+        Next = route.Count > 0 ? route[0].Step : view.Next is { } next ? rows[next.Key] : null;
+        ActiveTrail = Next is { View.Location.Source: LocationSource.MarkerPack }
+            ? _marks.PackMarkerByStep.GetValueOrDefault(Next.Key)?.Trail : null;
+        _guide = selected.Group.Independent && Next is { View.Location.Source: LocationSource.RouteArea } first
+            ? ReturnRoutes.Build(first.View.Step, world) : [];
+        if (_guideKey != Next?.Key || !HasGuide)
+        {
+            _guideIndex = 0;
+            _allowWaypointAdvance = true;
+        }
+        _guideKey = Next?.Key;
+        if (HasGuide) MoveGuide(0);
         OverlayRoute = [.. route.Where(r => r.Step.View.Location.MapId == Next?.View.Location.MapId).Take(8)];
         UpdateCompass();
         RaiseAllPropertiesChanged();
@@ -644,6 +713,13 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // A waypoint is a transit stop. Event completion always needs player confirmation or sync.
+        if (_allowWaypointAdvance && CanGoForward && _link.Position is { } player && Next is { } next &&
+            next.View.Location.Label.EndsWith(" Waypoint", StringComparison.Ordinal) &&
+            Compass.Read(player.ToPose(), next.View.Location).DistanceMeters is < 12)
+        {
+            MoveGuide(1);
+        }
         UpdateCompass();
     }
 

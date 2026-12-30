@@ -18,6 +18,7 @@ public sealed class OverlayController : IDisposable
 
     private readonly AppViewModel _viewModel;
     private readonly OverlayWindow _window;
+    private readonly WorldPathWindow _path;
     private readonly DispatcherTimer _autoHideTimer;
     private readonly DispatcherTimer _boundsTimer;
     private bool _wasExpanded;
@@ -27,6 +28,7 @@ public sealed class OverlayController : IDisposable
     {
         _viewModel = viewModel;
         _window = new OverlayWindow(viewModel);
+        _path = new WorldPathWindow(viewModel.Collections);
         _autoHideTimer = new DispatcherTimer(DispatcherPriority.Background, _window.Dispatcher);
         _autoHideTimer.Tick += (_, _) => Hide();
         _boundsTimer = new DispatcherTimer(BoundsPersistDelay, DispatcherPriority.Background, OnBoundsTimerTick, _window.Dispatcher)
@@ -71,12 +73,14 @@ public sealed class OverlayController : IDisposable
         _window.ApplyClickThrough(_viewModel.IsClickThrough);
         _window.RaiseToTop();
         _viewModel.IsOverlayVisible = true;
+        _path.Start();
         RestartAutoHide();
     }
 
     public void Hide()
     {
         _autoHideTimer.Stop();
+        _path.Stop();
         _window.Hide();
         _viewModel.IsOverlayVisible = false;
     }
@@ -86,6 +90,7 @@ public sealed class OverlayController : IDisposable
         _autoHideTimer.Stop();
         _boundsTimer.Stop();
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _path.Dispose();
         _window.Close();
     }
 

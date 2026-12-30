@@ -982,6 +982,14 @@
                                         </StackPanel>
                                     </Grid>
 
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,4"
+                                                Visibility="{Binding HasGuide, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                        <Button Style="{StaticResource SoftButton}" Content="Back" Click="OnPreviousStop" IsEnabled="{Binding CanGoBack}"/>
+                                        <TextBlock Text="{Binding GuideLabel}" Margin="10,0" VerticalAlignment="Center" Style="{StaticResource Secondary}"/>
+                                        <Button Style="{StaticResource SoftButton}" Content="Next stop" Click="OnNextStop" IsEnabled="{Binding CanGoForward}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Next.Hint}" TextWrapping="Wrap" Style="{StaticResource Secondary}" MaxHeight="80"
+                                               Visibility="{Binding Next.HasHint, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                     <!-- Compass: an arrow relative to where the camera looks, the distance, and which way. -->
                                     <Grid Margin="0,10,0,0">
                                         <Grid.Visibility>

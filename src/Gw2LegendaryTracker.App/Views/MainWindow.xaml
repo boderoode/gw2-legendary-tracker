@@ -1028,7 +1028,7 @@
                                         <StackPanel>
                                             <Expander Header="Marker packs" AutomationProperties.Name="Marker packs">
                                                 <StackPanel>
-                                                    <TextBlock Text="Import a .taco pack to use its achievement locations instead of wiki estimates." Style="{StaticResource MutedText}" Margin="0,5,0,8" />
+                                                    <TextBlock Text="Import a .taco pack for achievement locations. Linked .trl paths appear in turquoise. Reimport older packs to load trails." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,8" />
                                                     <Button Content="Import marker pack…" Click="OnImportPackClick" HorizontalAlignment="Left" />
                                                     <ItemsControl ItemsSource="{Binding Packs}" Focusable="False" Margin="0,8,0,0">
                                                         <ItemsControl.ItemTemplate>
@@ -1087,7 +1087,8 @@
                                                 <StackPanel Margin="0,16,0,0">
                                                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14" Visibility="{Binding HasRoute, Converter={x:Static local:VisibilityConverter.Instance}}">
                                                         <StackPanel>
-                                                            <TextBlock Text="Follow the open steps in map order. Distances are straight lines." Style="{StaticResource MutedText}" Margin="0,5,0,8" />
+                                                            <CheckBox x:Name="WorldPathToggle" Content="Show path in game" IsChecked="{Binding ShowWorldPath}" Checked="OnShowWorldPath" Margin="0,5,0,4"/>
+                                                            <TextBlock Text="Open the Collection overlay in windowed or borderless GW2. Dots show direct bearings between stops, ignoring terrain. Hollow rings have estimated height." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                                             <TextBlock Style="{StaticResource MutedText}" Text="No mapped steps."
                                                                 Visibility="{Binding HasRoute, Converter={x:Static local:InverseVisibilityConverter.Instance}}" />
                                                             <ItemsControl ItemsSource="{Binding Route}" Focusable="False">
@@ -1106,6 +1107,8 @@
                                                                                     <TextBlock Text="{Binding TeleportText}" Style="{StaticResource MutedText}" FontStyle="Italic"
                                                                                         Visibility="{Binding HasTeleport, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                                                                     <ContentControl Content="{Binding Step}" ContentTemplate="{StaticResource CollectionStepTemplate}" Focusable="False" IsTabStop="False" />
+                                                                                    <TextBlock Text="{Binding Directions}" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+                                                                                    <Button Content="Start here" Click="OnStartRouteHere" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,5,0,0"/>
                                                                                 </StackPanel>
                                                                             </Grid>
                                                                         </StackPanel>
@@ -1191,7 +1194,7 @@
                                                                 Visibility="{Binding DataContext.HasMarkHotkeyError, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static local:VisibilityConverter.Instance}}" />
                                                             <WrapPanel Margin="0,8,0,0" Visibility="{Binding CanRefreshLocations, Converter={x:Static local:VisibilityConverter.Instance}}">
                                                                 <Button Content="Refresh locations" Style="{StaticResource LinkButton}" Command="{Binding RefreshLocationsCommand}" Margin="0,0,16,0"
-                                                                    ToolTip="Fetch all locations from the wiki again" />
+                                                                    Visibility="{Binding UsesWiki, Converter={x:Static local:VisibilityConverter.Instance}}" ToolTip="Fetch all locations from the wiki again" />
                                                             </WrapPanel>
                                                         </StackPanel>
                                                     </Border>

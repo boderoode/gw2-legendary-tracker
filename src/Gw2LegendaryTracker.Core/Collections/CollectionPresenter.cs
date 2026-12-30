@@ -72,7 +72,7 @@ public static class CollectionPresenter
             var definition = group.Parts[p];
             var account = progress?.Of(definition.AchievementId);
             var partDone = account?.Done == true;
-            var locked = progress is not null && !previousDone && !partDone;
+            var locked = !group.Independent && progress is not null && !previousDone && !partDone;
             var doneBits = account?.Bits.ToHashSet() ?? [];
             var located = steps.GetValueOrDefault(definition.AchievementId)?.ToDictionary(s => s.Bit.Index) ?? [];
 
@@ -80,7 +80,7 @@ public static class CollectionPresenter
             {
                 var step = located.GetValueOrDefault(bit.Index)
                     ?? new CollectionStep(definition.AchievementId, bit, bit.Text ?? $"Step {bit.Index + 1}", null, null, StepLocation.Nowhere("location pending"));
-                var state = partDone || doneBits.Contains(bit.Index) ? StepState.Done : locked ? StepState.Locked : StepState.Open;
+                var state = partDone || (!group.Independent && doneBits.Contains(bit.Index)) ? StepState.Done : locked ? StepState.Locked : StepState.Open;
                 var location = LocationSelector.Choose(step.Location, packMarkers.GetValueOrDefault(step.Key), ownMarks.GetValueOrDefault(step.Key), world);
                 return new CollectionStepView(step, p + 1, state, location);
             }).ToList();
@@ -90,6 +90,16 @@ public static class CollectionPresenter
         }
 
         var open = parts.SelectMany(p => p.Steps).Where(s => s.State == StepState.Open).ToList();
+        var doneCount = parts.Sum(p => p.DoneCount);
+        var totalCount = parts.Sum(p => p.Steps.Count);
+        if (group.Independent)
+        {
+            var progressByEpisode = ReturnJourney.Progress(group,
+                parts.Where(p => p.IsDone).Select(p => p.Definition.AchievementId).ToHashSet());
+            doneCount = progressByEpisode.Done;
+            totalCount = progressByEpisode.Required;
+            open.RemoveAll(s => progressByEpisode.Finished.Contains(s.Step.AchievementId));
+        }
         var stops = open.Where(s => s.Location.HasPoint)
             .Select(s => new RouteStop(s.Key, s.Location.MapId!.Value, s.Location.X!.Value, s.Location.Y!.Value))
             .ToList();
@@ -97,12 +107,11 @@ public static class CollectionPresenter
         var elsewhere = open.Where(s => !s.Location.HasPoint).ToList();
         var next = route.Count > 0 ? open.First(s => s.Key == route[0].Stop.Key) : elsewhere.FirstOrDefault();
 
-        var all = parts.SelectMany(p => p.Steps).ToList();
         return new CollectionView(
             group.Name,
             parts,
-            all.Count(s => s.State == StepState.Done),
-            all.Count,
+            doneCount,
+            totalCount,
             route,
             elsewhere,
             next,
@@ -126,6 +135,7 @@ public static class CollectionPresenter
         LocationSource.WikiExact => "exact (wiki)",
         LocationSource.WikiPlace => "nearby (wiki)",
         LocationSource.Zone => "zone only",
+        LocationSource.RouteArea => "starting area",
         _ => "no location",
     };
 }

@@ -1,6 +1,9 @@
 using Gw2LegendaryTracker.Core.Collections;
 using Microsoft.Data.Sqlite;
 
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace Gw2LegendaryTracker.Infrastructure.Persistence;
 
 /// <summary>Own marks ("markeer hier", user data) and the markers of imported marker packs.</summary>
@@ -56,8 +59,11 @@ public sealed class SqliteMarkStore : IMarkStore
     {
         await using var connection = await _database.OpenAsync(cancellationToken).ConfigureAwait(false);
         return await Sql.ReadAsync(connection,
-            "SELECT pack, achievement_id, bit, map_id, x, height, z FROM pack_marker ORDER BY pack, achievement_id, bit, rowid;",
-            r => new PackMarker(r.GetString(0), r.GetInt32(1), r.GetInt32(2), r.GetInt32(3), r.GetDouble(4), r.GetDouble(5), r.GetDouble(6)),
+            "SELECT pack, achievement_id, bit, map_id, x, height, z, trail FROM pack_marker ORDER BY pack, achievement_id, bit, rowid;",
+            r => new PackMarker(r.GetString(0), r.GetInt32(1), r.GetInt32(2), r.GetInt32(3), r.GetDouble(4), r.GetDouble(5), r.GetDouble(6))
+            {
+                Trail = r.IsDBNull(7) ? null : MemoryMarshal.Cast<byte, Vector3>(r.GetFieldValue<byte[]>(7).AsSpan()).ToArray(),
+            },
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -69,9 +75,10 @@ public sealed class SqliteMarkStore : IMarkStore
         await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await Sql.ExecuteAsync(connection, transaction, "DELETE FROM pack_marker WHERE pack = $pack;", cancellationToken, ("$pack", pack)).ConfigureAwait(false);
         await Sql.InsertAllAsync(connection, transaction,
-            "INSERT INTO pack_marker (pack, achievement_id, bit, map_id, x, height, z) VALUES ($pack, $id, $bit, $map, $x, $h, $z);",
-            markers, m => [pack, m.AchievementId, m.Bit, m.MapId, m.XMeters, m.Height, m.ZMeters],
-            cancellationToken, "$pack", "$id", "$bit", "$map", "$x", "$h", "$z").ConfigureAwait(false);
+            "INSERT INTO pack_marker (pack, achievement_id, bit, map_id, x, height, z, trail) VALUES ($pack, $id, $bit, $map, $x, $h, $z, $trail);",
+            markers, m => [pack, m.AchievementId, m.Bit, m.MapId, m.XMeters, m.Height, m.ZMeters,
+                m.Trail is null ? null : MemoryMarshal.AsBytes(m.Trail.ToArray().AsSpan()).ToArray()],
+            cancellationToken, "$pack", "$id", "$bit", "$map", "$x", "$h", "$z", "$trail").ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
+using System.Numerics;
 using Gw2LegendaryTracker.Core.Collections;
 
 namespace Gw2LegendaryTracker.Infrastructure.Markers;
@@ -12,7 +13,7 @@ public sealed record TacoPackResult(string Pack, IReadOnlyList<PackMarker> Marke
 /// <summary>
 /// Reads the markers of a TacO/Blish marker pack (<c>.taco</c>: a zip with XML files) that belong to an achievement
 /// step: a <c>POI</c> whose own attributes or whose category (<c>MarkerCategory</c>, inherited down the tree) give an
-/// <c>achievementId</c> and an <c>achievementBit</c>. Everything else (trails, icons, other markers) is ignored.
+/// <c>achievementId</c> and an <c>achievementBit</c>. Tagged trails supply a starting point and a path.
 /// The pack is untrusted input: sizes are limited, compression bombs are refused, and XML is read without DTDs.
 /// </summary>
 public static class TacoPackReader
@@ -68,13 +69,17 @@ public static class TacoPackReader
                 }
             }
 
+            var trails = zip.Entries.Where(e => e.FullName.EndsWith(".trl", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(e => Normalize(e.FullName), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var markers = new List<PackMarker>();
+            var remainingBytes = 16 * 1024 * 1024;
             foreach (var entry in xmlEntries)
             {
-                TryRead(entry, reader => ReadMarkers(reader, categories, packName, markers));
+                TryRead(entry, reader => ReadMarkers(reader, categories, packName, markers, trails, ref remainingBytes));
             }
 
-            return new TacoPackResult(packName, markers, skipped);
+            return new TacoPackResult(packName, [.. markers.OrderByDescending(m => m.Trail is not null)], skipped);
         }
     }
 
@@ -169,11 +174,32 @@ public static class TacoPackReader
         }
     }
 
-    private static void ReadMarkers(XmlReader reader, Dictionary<string, (int? Id, int? Bit)> categories, string pack, List<PackMarker> markers)
+    private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');
+
+    private static PackMarker? ReadTrail(ZipArchiveEntry entry, string pack, int id, int bit, ref int remaining)
+    {
+        if (entry.Length is < 32 or > 240008 || entry.Length > remaining || (entry.Length - 8) % 12 != 0) return null;
+        remaining -= (int)entry.Length;
+        using var reader = new BinaryReader(entry.Open());
+        if (reader.ReadInt32() != 0) return null;
+        var mapId = reader.ReadInt32();
+        if (mapId <= 0) return null;
+        var points = new Vector3[(entry.Length - 8) / 12];
+        for (var i = 0; i < points.Length; i++)
+        {
+            points[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            if (!float.IsFinite(points[i].LengthSquared())) return null;
+        }
+        var start = points.FirstOrDefault(p => p != Vector3.Zero);
+        return start == Vector3.Zero ? null : new PackMarker(pack, id, bit, mapId, start.X, start.Y, start.Z) { Trail = points };
+    }
+
+    private static void ReadMarkers(XmlReader reader, Dictionary<string, (int? Id, int? Bit)> categories, string pack,
+        List<PackMarker> markers, Dictionary<string, ZipArchiveEntry> trails, ref int remaining)
     {
         while (reader.Read())
         {
-            if (reader.NodeType != XmlNodeType.Element || !Is(reader, "POI"))
+            if (reader.NodeType != XmlNodeType.Element || (!Is(reader, "POI") && !Is(reader, "Trail")))
             {
                 continue;
             }
@@ -181,6 +207,17 @@ public static class TacoPackReader
             var category = Attribute(reader, "type") is { } type ? Category(categories, type.Trim()) : (null, null);
             var id = IntAttribute(reader, "achievementId") ?? category.Id;
             var bit = IntAttribute(reader, "achievementBit") ?? category.Bit;
+            if (id is > 0 && bit is null && ReturnIds.Contains(id.Value)) bit = 0;
+            if (Is(reader, "Trail"))
+            {
+                if (id is > 0 && bit is >= 0 && Attribute(reader, "trailData") is { } path &&
+                    trails.TryGetValue(Normalize(path), out var entry) &&
+                    ReadTrail(entry, pack, id.Value, bit.Value, ref remaining) is { } marker)
+                {
+                    markers.Add(marker);
+                }
+                continue;
+            }
             var map = IntAttribute(reader, "MapID");
             var x = DoubleAttribute(reader, "xpos");
             var y = DoubleAttribute(reader, "ypos");
@@ -205,6 +242,8 @@ public static class TacoPackReader
 
         return (null, null);
     }
+
+    private static readonly HashSet<int> ReturnIds = ReturnJourney.Groups.SelectMany(g => g.Parts).Select(p => p.AchievementId).ToHashSet();
 
     private static bool Is(XmlReader reader, string name) => string.Equals(reader.LocalName, name, StringComparison.OrdinalIgnoreCase);
 

@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Collections\ReturnObjectives.json" LogicalName="ReturnObjectives.json" />
     <EmbeddedResource Include="Combat\WeaponIndex.tsv" LogicalName="WeaponIndex.tsv" />
     <EmbeddedResource Include="Masteries\Insights.tsv" LogicalName="MasteryInsights.tsv" />
     <!-- One source for the AI prompt: the documented file is the one the app uses. -->
