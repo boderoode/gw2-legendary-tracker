@@ -12,4 +12,6 @@ public enum SyncPhase
 public sealed record SyncStatus(SyncPhase Phase, DateTimeOffset? LastSuccessUtc = null, string? Error = null)
 {
     public static SyncStatus Initial { get; } = new(SyncPhase.Idle);
+
+    public int? PersonalFractalLevel { get; init; }
 }

@@ -33,7 +33,7 @@ public sealed class MasteryRobustnessTests
 
         Assert.Null(plan.Phases[0].Steps[0].EstimatedMinutes);
         Assert.Contains(result.Warnings, w => w.Contains("onrealistisch hoge", StringComparison.Ordinal));
-        Assert.StartsWith("Nog ongeveer 2.000 u", summary.RemainingText, StringComparison.Ordinal);
+        Assert.StartsWith("About 2.000 h", summary.RemainingText, StringComparison.Ordinal);
     }
 
     [Fact]

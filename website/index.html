@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Download Tyria Companion voor Windows. Bekijk versies, wijzigingen en controlesommen van GW2 Legendary Tracker.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Tyria Companion · Downloads en versies</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="releases.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><svg viewBox="0 0 42 46" width="36" height="40" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M21 2 40 14 35 34 21 44 7 34 2 14Z"/><path fill="currentColor" d="M21 6 25 19 37 15 26 25 21 39 16 25 5 15 17 19Z"/></svg>Tyria Companion</a>
+    <nav><a href="#versies">Alle versies</a></nav>
+  </header>
+  <main>
+    <section class="intro">
+      <svg class="peaks" viewBox="0 0 640 410" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdfab"/><stop offset="1" stop-color="#d2824a"/></linearGradient>
+          <linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#377879"/><stop offset="1" stop-color="#132c35"/></linearGradient>
+        </defs>
+        <circle cx="414" cy="170" r="127" fill="none" stroke="#f4c98a" opacity=".24"/>
+        <circle cx="414" cy="170" r="112" fill="none" stroke="#f4c98a" opacity=".4"/>
+        <circle cx="414" cy="170" r="96" fill="url(#sun)"/>
+        <path fill="#33636b" d="M0 300 180 190 265 242 340 177 411 221 460 180 540 241 626 139 640 158V410H0Z"/>
+        <path fill="url(#ridge)" d="M0 329 171 240 233 266 365 112 444 222 485 193 640 290V410H0Z"/>
+        <path fill="#d2e7db" d="m285 205 80-93 53 74-46-34 7 26-24-14-28 33 11-27Z"/>
+        <path fill="#16383e" d="m365 112 79 110 41-29 155 97v120H233l77-86 47-18 25-66-32 19 22-68-17-27 24 14-7-26 46 34Z"/>
+        <path fill="#0d222a" d="m0 362 170-59 80 38 87-56 38 10 119-76 25 15 121-87v263H0Z"/>
+        <path fill="#0a171f" d="m0 365 125-27 141 21 109-22 87 16 178-87v144H0Z"/>
+        <g fill="#f3d9aa"><path d="m521 67 3 10 9 2-9 3-3 10-3-10-10-3 10-2Z"/><circle cx="247" cy="115" r="2"/><circle cx="295" cy="54" r="1.5"/><circle cx="534" cy="147" r="2"/></g>
+      </svg>
+      <div class="copy">
+        <p class="eyebrow">Guild Wars 2 &nbsp; / &nbsp; Windows x64</p>
+        <h1>Tyria<br>Companion</h1>
+        <p>Volg je legendarische uitrusting en masteries terwijl je speelt. Kies hieronder de versie die je wilt installeren.</p>
+        <div id="download" aria-live="polite">
+          <a class="button" href="https://github.com/boderoode/gw2-legendary-tracker/releases/download/v1.2.0/Gw2LegendaryTracker-Setup-1.2.0.exe" download>Download v1.2.0 (.exe) ↓</a>
+          <a href="https://github.com/boderoode/gw2-legendary-tracker/releases/download/v1.2.0/SHA256SUMS.txt">SHA-256</a>
+          <small>Installatiebestand · 51,4 MB · Windows x64</small>
+        </div>
+      </div>
+    </section>
+    <aside id="preview"><strong>Op zoek naar de Combat Helper?</strong> De ontwikkelversie bevat al de gevechtsoverlay. Versie 1.2.0 heet nog GW2 Legendary Tracker en bevat deze functie niet.</aside>
+    <section id="versies">
+      <h2>Versiegeschiedenis</h2>
+      <ul id="history">
+        <li><b>v1.2.0</b><span>Masteries in de overlay</span><a href="https://github.com/boderoode/gw2-legendary-tracker/releases/download/v1.2.0/Gw2LegendaryTracker-Setup-1.2.0.exe" download aria-label="Download v1.2.0 (.exe)">Download .exe ↓</a></li>
+        <li><b>v1.1.0</b><span>Masteryplan en Fashion Studio</span><a href="https://github.com/boderoode/gw2-legendary-tracker/releases/download/v1.1.0/Gw2LegendaryTracker-Setup-1.1.0.exe" download aria-label="Download v1.1.0 (.exe)">Download .exe ↓</a></li>
+        <li><b>v1.0.0</b><span>Legendarische uitrusting en compacte overlay</span><a href="https://github.com/boderoode/gw2-legendary-tracker/releases/download/v1.0.0/Gw2LegendaryTracker-Setup-1.0.0.exe" download aria-label="Download v1.0.0 (.exe)">Download .exe ↓</a></li>
+      </ul>
+      <details>
+        <summary>Hoe controleer ik mijn download?</summary>
+        <p>Download ook SHA256SUMS.txt bij dezelfde release. Voer in PowerShell in je downloadmap <code>Get-FileHash .\bestandsnaam.exe</code> uit met de naam van je bestand. Vergelijk de volledige hash met de regel voor dat bestand. Bij een verschil laat je het bestand ongeopend.</p>
+      </details>
+    </section>
+  </main>
+  <footer>Onafhankelijk fanproject voor Guild Wars 2. Geen officieel product van ArenaNet.</footer>
+</body>
+</html>

@@ -24,8 +24,8 @@ public sealed record MasteryTrackView(int Id, string Name, int Trained, int Max,
 public sealed record MasteryRegionView(string Region, string DisplayName, int? Earned, int? Spent, string PointsText, IReadOnlyList<MasteryTrackView> Tracks);
 
 /// <param name="PercentText">E.g. "42%"; the overlay shows it large.</param>
-/// <param name="CountText">E.g. "21/50 stappen".</param>
-/// <param name="ProgressText">Both together, e.g. "42% · 21/50 stappen".</param>
+/// <param name="CountText">E.g. "21/50 steps".</param>
+/// <param name="ProgressText">Both together, e.g. "42% · 21/50 steps".</param>
 public sealed record MasteryPlanSummary(
     int DoneCount,
     int TotalCount,
@@ -64,7 +64,7 @@ public static class MasteryPlanPresenter
                     StatusText(status),
                     Join(step.Region is { } region ? MasteryRegions.DisplayName(region) : null, step.Map),
                     step.EstimatedMinutes is { } minutes ? FormatMinutes(minutes, culture) : null,
-                    status.WaitingFor.Count > 0 ? "Wacht op: " + string.Join(", ", status.WaitingFor.Select(id => titles.GetValueOrDefault(id, id))) : null));
+                    status.WaitingFor.Count > 0 ? "Requires: " + string.Join(", ", status.WaitingFor.Select(id => titles.GetValueOrDefault(id, id))) : null));
             }
 
             var phaseDone = steps.Count(s => s.Status.IsDone);
@@ -184,8 +184,8 @@ public static class MasteryPlanPresenter
                 .ToList();
 
             var text = points.TryGetValue(region, out var p)
-                ? string.Create(culture, $"{p.Earned:N0} {(p.Earned == 1 ? "punt" : "punten")} verdiend, {p.Spent:N0} uitgegeven")
-                : progress is null ? "Punten onbekend" : "Nog geen punten";
+                ? string.Create(culture, $"{p.Earned:N0} {(p.Earned == 1 ? "point" : "points")} earned, {p.Spent:N0} spent")
+                : progress is null ? "Points unknown" : "No points yet";
             result.Add(new MasteryRegionView(region, MasteryRegions.DisplayName(region), p?.Earned, p?.Spent, text, tracks));
         }
 
@@ -197,12 +197,12 @@ public static class MasteryPlanPresenter
         ArgumentNullException.ThrowIfNull(status);
         var text = status.State switch
         {
-            MasteryStepState.DoneAuto => "Klaar (automatisch)",
-            MasteryStepState.DoneManual => "Klaar (handmatig)",
-            MasteryStepState.Available => "Beschikbaar",
-            _ => "Geblokkeerd",
+            MasteryStepState.DoneAuto => "Done (synced)",
+            MasteryStepState.DoneManual => "Done (manual)",
+            MasteryStepState.Available => "Available",
+            _ => "Locked",
         };
-        return status.IsOverridden ? text + " · handmatig aangepast" : text;
+        return status.IsOverridden ? text + " · manual override" : text;
     }
 
     public static string FormatMinutes(int minutes, CultureInfo? culture = null)
@@ -215,7 +215,7 @@ public static class MasteryPlanPresenter
 
         var hours = minutes / 60;
         var rest = minutes % 60;
-        return rest == 0 ? string.Create(culture, $"{hours:N0} u") : string.Create(culture, $"{hours:N0} u {rest} min");
+        return rest == 0 ? string.Create(culture, $"{hours:N0} h") : string.Create(culture, $"{hours:N0} h {rest} min");
     }
 
     private static string RemainingText(List<MasteryStepView> steps, CultureInfo culture)
@@ -223,21 +223,21 @@ public static class MasteryPlanPresenter
         var open = steps.Where(s => !s.Status.IsDone).ToList();
         if (open.Count == 0)
         {
-            return steps.Count == 0 ? "Geen stappen" : "Alle stappen zijn klaar";
+            return steps.Count == 0 ? "No steps" : "All steps complete";
         }
 
         var withTime = open.Where(s => s.Step.EstimatedMinutes is not null).ToList();
         var withoutTime = open.Count - withTime.Count;
-        var unknown = withoutTime == 1 ? "1 stap zonder schatting" : string.Create(culture, $"{withoutTime} stappen zonder schatting");
+        var unknown = withoutTime == 1 ? "1 step without an estimate" : string.Create(culture, $"{withoutTime} steps without an estimate");
         if (withTime.Count == 0)
         {
-            return $"Nog geen tijdsinschatting ({unknown})";
+            return $"Time unknown ({unknown})";
         }
 
         // At most 300 steps of at most 60,000 minutes each: an int cannot overflow, but sum as long to never depend on that.
         var minutes = withTime.Sum(s => (long)s.Step.EstimatedMinutes!.Value);
         var total = FormatMinutes((int)Math.Min(minutes, int.MaxValue), culture);
-        return withoutTime == 0 ? $"Nog ongeveer {total}" : $"Nog ongeveer {total}, plus {unknown}";
+        return withoutTime == 0 ? $"About {total}" : $"About {total}, plus {unknown}";
     }
 
     private static string? Join(params string?[] parts)
@@ -249,7 +249,7 @@ public static class MasteryPlanPresenter
     private static double Fraction(int done, int total) => total == 0 ? 0 : (double)done / total;
 
     private static string CountText(int done, int total, CultureInfo culture) =>
-        string.Create(culture, $"{done}/{total} {(total == 1 ? "stap" : "stappen")}");
+        string.Create(culture, $"{done}/{total} {(total == 1 ? "step" : "steps")}");
 
     private static string CountOf(int done, int total, CultureInfo culture) => string.Create(culture, $"{done}/{total}");
 }

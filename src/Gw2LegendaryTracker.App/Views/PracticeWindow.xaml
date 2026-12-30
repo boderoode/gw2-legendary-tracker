@@ -1,0 +1,189 @@
+<Window x:Class="Gw2LegendaryTracker.App.Views.PracticeWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Tyria Companion   ·   Combat helper" Background="#17181D" Width="1010" Height="758" MinWidth="845" MinHeight="620"
+ WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="#23252F"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+   <Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="24,18">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+   <Button x:Name="TrialsButton" DockPanel.Dock="Right" Content="Compare builds" Click="ToggleTrials" Margin="8,0,0,0"/>
+   <Button x:Name="EditButton" DockPanel.Dock="Right" Content="Manual steps" Click="ToggleManual"/>
+   <Button x:Name="PlayerLink" DockPanel.Dock="Right" Visibility="Collapsed" Foreground="#87E3CF" Click="MatchPlayer" Margin="0,0,8,0"/>
+   <TextBlock Text="Combat helper" FontSize="26" FontWeight="SemiBold"/>
+  </DockPanel>
+  <DockPanel Grid.Row="1" Margin="0,0,0,12">
+   <Button DockPanel.Dock="Right" x:Name="Fetch" Content="Import rotation" Style="{StaticResource PrimaryButton}" Click="ImportLink" Margin="8,0,0,0"/>
+   <ComboBox DockPanel.Dock="Left" x:Name="Saved" DisplayMemberPath="Title" Width="276" SelectionChanged="ChoosePlan" AutomationProperties.Name="Saved practice plans" Margin="0,0,10,0"/>
+   <TextBox x:Name="Link" MaxLength="240" AutomationProperties.Name="Snow Crows build or dps.report URL"/>
+  </DockPanel>
+  <Grid Grid.Row="2" x:Name="Training">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <Border Style="{StaticResource Card}">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <DockPanel>
+      <Border x:Name="NowBadge" Width="118" Height="72" CornerRadius="10" Background="#87E3CF" Margin="0,0,16,0">
+       <Viewbox Margin="10,8" StretchDirection="DownOnly"><TextBlock x:Name="NowKey" Text="—" FontSize="34" FontWeight="Bold" Foreground="#102625"/></Viewbox>
+      </Border>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock x:Name="Counter" Text="TIMED PRACTICE" FontSize="12" Foreground="#87E3CF"/>
+       <TextBlock x:Name="Current" Text="Choose a build" TextWrapping="Wrap" FontSize="21" FontWeight="SemiBold" Margin="0,4,8,0"/>
+      </StackPanel>
+     </DockPanel>
+     <DockPanel Grid.Column="1" Margin="12,0,0,0">
+      <Border Width="90" Height="54" CornerRadius="8" Background="#37344E" Margin="0,0,12,0">
+       <Viewbox Margin="8" StretchDirection="DownOnly"><TextBlock x:Name="NextKey" Text="—" FontSize="25" Foreground="#D5CDFF"/></Viewbox>
+      </Border>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock x:Name="NextHeading" Text="UP NEXT" FontSize="12" Foreground="#BFB5FF"/>
+       <TextBlock x:Name="Upcoming" Text="—" TextWrapping="Wrap" FontSize="16" Margin="0,4,0,0"/>
+      </StackPanel>
+     </DockPanel>
+    </Grid>
+   </Border>
+   <WrapPanel x:Name="Transport" Grid.Row="1" Margin="0,10,0,10" IsEnabled="False">
+    <Button x:Name="Play" Content="Start" Style="{StaticResource PrimaryButton}" Click="PlayPause" MinWidth="84"/>
+    <Button Content="Restart" Click="Restart" Margin="6,0"/>
+    <Button Content="Step" Click="StepOnce" Margin="0,0,8,0"/>
+    <ComboBox x:Name="Speed" Width="88" SelectionChanged="ChangeSpeed" SelectedIndex="2" AutomationProperties.Name="Practice speed">
+     <ComboBoxItem Content="25%"/><ComboBoxItem Content="50%"/><ComboBoxItem Content="75%"/><ComboBoxItem Content="100%"/><ComboBoxItem Content="125%"/>
+    </ComboBox>
+    <CheckBox x:Name="Follow" Content="Follow play" VerticalAlignment="Center" Margin="10,0,0,0" Click="ChangeFollow"
+     ToolTip="Wait for a new cooldown on the highlighted slot or a matching personal strike. These are clues, not cast confirmation. Ctrl+Alt+N steps past actions without a signal."/>
+    <CheckBox x:Name="Repeat" Content="Loop" VerticalAlignment="Center" Margin="12,0" Click="SetRepeat"/>
+    <CheckBox x:Name="Autos" Content="Auto-attacks" VerticalAlignment="Center" Margin="0,0,12,0" Click="FilterAutos"/>
+    <Button x:Name="Pin" Content="Highlight in GW2" Click="TogglePin" ToolTip="Show the timed strip and highlight visible skill slots. Hover over a marked icon for the practice tip."/>
+   </WrapPanel>
+   <Grid Grid.Row="2">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+     <DockPanel>
+      <DockPanel DockPanel.Dock="Top">
+       <Button DockPanel.Dock="Right" Content="All" Click="AllSteps" Padding="9,4" Margin="4,0,0,0"/>
+       <Button DockPanel.Dock="Right" Content="End here" Click="EndHere" Padding="9,4" Margin="4,0,0,0"/>
+       <Button DockPanel.Dock="Right" Content="Start here" Click="StartHere" Padding="9,4"/>
+       <TextBlock x:Name="RangeLabel" Text="Sequence" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </DockPanel>
+      <Expander DockPanel.Dock="Top" x:Name="LessonPanel" Header="Why this skill?" Expanded="OpenLesson" Margin="0,5,0,6">
+       <ScrollViewer MaxHeight="144" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,5,8,7">
+         <TextBlock x:Name="SkillFacts" Foreground="#87E3CF" FontWeight="SemiBold" TextWrapping="Wrap"/>
+         <TextBlock x:Name="SkillDescription" Style="{StaticResource Label}" Margin="0,3"/>
+         <TextBlock x:Name="PracticeTip" TextWrapping="Wrap" Foreground="#E1DAFF"/>
+         <Button x:Name="SkillLink" Content="Open skill guide" Click="OpenSkill" HorizontalAlignment="Left" Padding="8,4" Margin="0,5,0,0"/>
+        </StackPanel>
+       </ScrollViewer>
+      </Expander>
+      <ListBox x:Name="Sequence" SelectionChanged="Seek" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Practice steps">
+       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
+       <ListBox.ItemTemplate><DataTemplate>
+        <DockPanel Margin="2,2">
+         <TextBlock Text="{Binding Number}" Width="35" Foreground="#C3BCFF"/>
+         <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Margin="6,0,0,0"/>
+         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+       </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+     </DockPanel>
+    </Border>
+    <Border Grid.Column="1" Style="{StaticResource Card}">
+     <DockPanel>
+      <TextBlock x:Name="WeaponSummary" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#87E3CF" Visibility="Collapsed" Margin="0,0,0,6"/>
+      <TextBlock DockPanel.Dock="Top" Text="Your keybinds" FontWeight="SemiBold" FontSize="16"/>
+      <TextBlock x:Name="KeyHint" DockPanel.Dock="Top" Text="Import a Snow Crows build URL or dps.report link. For saved reports use Practice in the combat archive." Style="{StaticResource Label}" Margin="0,6,0,8"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel>
+       <Expander x:Name="WeaponCatalog" Header="Equipped weapon skills · 1–5" Visibility="Collapsed" Margin="0,0,6,6">
+        <TextBlock x:Name="WeaponSkills" TextWrapping="Wrap" Margin="2,6" Foreground="#D8DEED"/>
+       </Expander>
+       <Expander Margin="0,0,6,6">
+        <Expander.Header>
+         <WrapPanel><TextBlock Text="Live cooldowns  "/><TextBlock x:Name="HudIndicator" Text="Auto" Foreground="#87E3CF"/></WrapPanel>
+        </Expander.Header>
+        <StackPanel>
+         <CheckBox x:Name="HudEnabled" Content="Read visible timers and key labels automatically" Click="ToggleHud" Margin="0,5"/>
+         <CheckBox x:Name="Paced" Content="Space out fast actions in timed practice" IsChecked="True" Click="ChangePacing" Margin="0,5"
+                   ToolTip="Each imported action gets at least 0.6 seconds at 100% speed. Turn off to replay the recorded timing."/>
+         <CheckBox x:Name="WaitForRecharge" Content="Wait for cooldowns in timed practice" Click="ToggleRecharge" Margin="0,5"
+                   IsEnabled="{Binding IsChecked, ElementName=HudEnabled}"
+                   ToolTip="Wait only if a cooldown is visible when the step starts. Turn off for skills with charges."/>
+         <TextBlock x:Name="HudStatus" TextWrapping="Wrap" Foreground="#BFB5FF" Margin="0,3,6,5"/>
+         <TextBlock Style="{StaticResource Label}" Text="GW2 must show recharge numbers. The visible slot can change with kits and weapon swaps. Only the lower center of GW2 is read. No images are saved." Margin="0,4"/>
+        </StackPanel>
+       </Expander>
+       <Expander x:Name="ProfessionPanel" Header="Profession skills · F1–F7" Margin="0,0,6,6">
+        <StackPanel>
+         <TextBlock x:Name="ProfessionHint" Style="{StaticResource Label}" Margin="0,4"/>
+         <StackPanel x:Name="ProfessionRows"/>
+         <Button Content="Restore build slots" Click="ResetProfession" Margin="0,5" HorizontalAlignment="Left" Padding="10,4"/>
+        </StackPanel>
+       </Expander>
+       <Expander x:Name="UtilityPanel" Header="Utility skills and keys" Margin="0,0,6,6">
+        <StackPanel>
+         <TextBlock x:Name="BarHint" Style="{StaticResource Label}" Margin="0,4"/>
+         <StackPanel x:Name="UtilityRows"/>
+        </StackPanel>
+       </Expander>
+       <ItemsControl x:Name="Keys"><ItemsControl.ItemTemplate><DataTemplate>
+        <DockPanel Margin="0,3">
+         <TextBox DockPanel.Dock="Right" Margin="8,0,4,0" Width="98" Padding="5,4" MaxLength="20" IsReadOnly="{Binding Mapped}" Text="{Binding Key, Mode=OneWay}" Tag="{Binding Id}" TextChanged="BindingChanged" AutomationProperties.Name="{Binding Name}"/>
+         <Button DockPanel.Dock="Right" Content="Slot" Padding="7,3" Click="ChooseProfession" Tag="{Binding Step}" Visibility="{Binding SlotVisible}" AutomationProperties.Name="{Binding Name, StringFormat=Assign profession slot for {0}}"/>
+         <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" ToolTip="{Binding Name}"/>
+          <TextBlock Text="{Binding Slot}" Style="{StaticResource Label}"/>
+         </StackPanel>
+        </DockPanel>
+       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+       </StackPanel>
+      </ScrollViewer>
+     </DockPanel>
+    </Border>
+   </Grid>
+  </Grid>
+  <Border Grid.Row="2" x:Name="Manual" Visibility="Collapsed" Style="{StaticResource Card}">
+   <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Text="Custom sequence" FontSize="20" FontWeight="SemiBold"/>
+    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Label}" Text="One line per step — key | skill | delay until the next step in milliseconds. Use a new name to keep both versions." Margin="0,8"/>
+    <TextBox DockPanel.Dock="Top" x:Name="ManualTitle" MaxLength="80" Text="My practice loop" AutomationProperties.Name="Sequence name" Margin="0,0,0,10"/>
+    <Button DockPanel.Dock="Bottom" Content="Save sequence" Click="SaveManual" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+    <TextBox x:Name="Lines" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" MaxLength="100000" AutomationProperties.Name="Sequence steps"/>
+   </DockPanel>
+  </Border>
+  <Border Grid.Row="2" x:Name="Trials" Visibility="Collapsed" Style="{StaticResource Card}">
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+    <TextBlock Text="Which build would you play again?" FontSize="21" FontWeight="SemiBold"/>
+    <TextBlock Style="{StaticResource Label}" Text="Try two builds in the same encounter. Rate the experience from 1 to 5. Damage numbers do not affect your choice." Margin="0,4,0,14"/>
+    <WrapPanel Margin="0,0,0,8">
+     <ComboBox x:Name="Weapon" Width="175" Margin="0,0,8,0" SelectionChanged="FilterTrial" AutomationProperties.Name="Preferred weapon"/>
+     <ComboBox x:Name="Role" Width="175" Margin="0,0,8,0" SelectionChanged="FilterTrial" AutomationProperties.Name="Preferred role"/>
+     <TextBlock x:Name="MatchCount" VerticalAlignment="Center" Style="{StaticResource Label}"/>
+    </WrapPanel>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Content="Use build link" Click="UseTrial" Margin="6,0,0,0"/>
+     <Button DockPanel.Dock="Right" Content="Open guide" Click="Guide" Margin="6,0,0,0"/>
+     <ComboBox x:Name="Build" DisplayMemberPath="Name" SelectionChanged="ChooseTrial" AutomationProperties.Name="Build to try"/>
+    </DockPanel>
+    <TextBlock x:Name="Gear" Margin="0,12,0,4" Foreground="#8BE5CF"/>
+    <TextBlock x:Name="Question" TextWrapping="Wrap" Margin="0,0,0,12"/>
+    <UniformGrid Columns="4">
+     <StackPanel Margin="0,0,8,0"><TextBlock Text="Satisfying timing"/><ComboBox x:Name="Timing" AutomationProperties.Name="Timing"/></StackPanel>
+     <StackPanel Margin="0,0,8,0"><TextBlock Text="Free movement"/><ComboBox x:Name="Movement" AutomationProperties.Name="Movement"/></StackPanel>
+     <StackPanel Margin="0,0,8,0"><TextBlock Text="Recovery after dodge"/><ComboBox x:Name="Recovery" AutomationProperties.Name="Recovery"/></StackPanel>
+     <StackPanel><TextBlock Text="Play again"/><ComboBox x:Name="Again" AutomationProperties.Name="Play again"/></StackPanel>
+    </UniformGrid>
+    <TextBox x:Name="Note" Margin="0,12,0,12" MaxLength="300" AutomationProperties.Name="What stood out?" TextWrapping="Wrap"/>
+    <WrapPanel><Button Content="Save trial" Click="SaveTrial" Style="{StaticResource PrimaryButton}"/>
+     <Button Content="Toggle favorite" Click="Favorite" Margin="8,0"/></WrapPanel>
+    <TextBlock x:Name="Scores" TextWrapping="Wrap" LineHeight="22" Margin="0,14,0,0"/>
+   </StackPanel></ScrollViewer>
+  </Border>
+  <TextBlock Grid.Row="3" x:Name="Status" TextWrapping="Wrap" Foreground="#BFB5FF" Margin="0,10,0,0"/>
+ </Grid>
+</Window>

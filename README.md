@@ -1,14 +1,33 @@
-# GW2 Legendary Tracker
+# Tyria Companion (GW2 Legendary Tracker)
+
+**Masteries → Insights** lists 291 locations by expansion and map, including Living World and Dragon Response Missions. Without a plan the list opens directly inside Masteries. The [example with sample progress](docs/mastery-insights.png) shows the filters and timing controls.
+
+The offline catalog uses [public achievements](https://api.guildwars2.com/v2/achievements) and their mastery reward IDs from the [account snapshot](https://wiki.guildwars2.com/wiki/API:2/account/mastery/points). A sync with progression access supplies collection status. The remaining estimate uses your most recently saved route time, then a single matching plan step, then the adjustable five-minute budget. Measuring a route leaves account progress unchanged. **Reset time** removes that measurement. Preferences and times are local to this Windows profile in `%LOCALAPPDATA%\Gw2LegendaryTracker\insight-times.json`.
+
+To refresh the bundled data after game updates, run `scripts/Update-MasteryInsights.ps1` from PowerShell and review the snapshot counts in `MasteryInsightTests`.
+
+Open [Combat helper](docs/combat-helper.md) from Home to compare builds, import rotations, map your utility slots and practise on a second display or compact overlay.
+
+Open [Combat archive](docs/combat-archive.md) beside Home to review saved overlay totals or import Elite Insights raw JSON for skill, boon, damage and mechanic breakdowns.
 
 A Windows app for tracking your progress in Guild Wars 2: your **Legendary** crafting and your **masteries**. One program
 with two views: a regular **main window** and a compact **overlay** that can stay visible over the game. Both use the same
 data and calculations, so a change in one window is immediately visible in the other.
 
-The main window has three tabs: **Legendaries**, **Masteries** and **Account & settings**. The sync status and the
-*Sync now* and *Fashion Studio* buttons are above the tabs, so they are always in reach. The app remembers the last tab you opened.
+The development build opens on **Home**. Choose **Masteries** to see your next plan step, **Story** to save a chapter
+and objective manually, or **Fractals** and **Raids** to open the [encounter handbook](docs/handbook.md).
+Select a scale or a raid and boss to view mechanics, recommended actions and a wiki link. The guides work offline.
+**Follow game map** uses the map ID shared by GW2 through MumbleLink. **Continue** resumes your last manual choice.
+**Fractals → Today** offers the current tier's daily runs. Enter your equipped AR to see the gap for a scale.
+For encounters, **Focus mode** shows larger mechanics, a DPS tip and your own saved note. Use **Next** to move through a raid wing.
 
-The app only reads data through the official Guild Wars 2 API. Nothing in the game is modified: no DLL injection,
-no reading game memory, and no automation.
+Open **Legendaries**, **Mastery plan**, **Collections**, **Fashion Studio** or **Settings** directly from Home.
+Move the window to your second display and close it there to remember its position. The optional overlay is independent
+of Home. The executable and local data folder retain the original GW2 Legendary Tracker name.
+
+Account data comes from the official Guild Wars 2 API. Optional location features use MumbleLink.
+The [compact DPS overlay](docs/dps-meter.md) uses ArcDPS and BHUDrender for personal and group damage. The [combat archive](docs/combat-archive.md) compares saved fights and Snow Crows benchmarks. The [local API](docs/combat-api.md) also accepts recorded fights without game plugins.
+Tyria Companion does not install game DLLs, read process memory or automate gameplay.
 
 ## Installation
 
@@ -34,7 +53,7 @@ You need Windows 10 (version 1809) or later, 64-bit. You do not need to install 
    Two permissions are **optional**: **progression** lets the Masteries tab tick off steps by itself (see
    [Masteries](#masteries-ai-plan-import)), and **unlocks** shows what you own in the Fashion Studio. Keys without them
    keep working; those features then do less automatically.
-2. **Add your gw2treasures key** for Legendary recipes themselves (instructions are shown in the app; see also
+2. **Add your gw2treasures key** under Legendaries → Recipe connection (instructions are shown in the app; see also
    [Recipes](#recipes)).
 3. **Choose a Legendary** under *My Legendaries*. The order determines which ones get your materials first.
 4. On first launch, approximately 13,000 recipes are downloaded; this takes a few minutes, and progress is displayed.
@@ -45,8 +64,9 @@ You need Windows 10 (version 1809) or later, 64-bit. You do not need to install 
 The overlay is designed to be glanced at while playing: in two seconds, you can see how far along you are, what
 you should do next, and what you are still missing.
 
-Two pills under the header switch what it shows: **Legendaries** or **Masteries** (your imported mastery plan). The
-overlay remembers your choice; the hotkey and all other settings work the same in both modes.
+Choose **Legendaries**, **Masteries**, **Collections** or **DPS** under the header. The overlay remembers your choice.
+Open **Home → DPS meter** for live data, or **Combat archive → Import logs** for an existing fight.
+For live readings see [requirements, connection states and calculation](docs/dps-meter.md).
 
 - **Compact** (default): icon and name of the selected Legendary, your progress as a single percentage (with the count
   beside it and a thin bar), the **next step**, and **still needed**: the largest shortages, each shown as "120 / 250" with a
@@ -78,7 +98,7 @@ overlay remembers your choice; the hotkey and all other settings work the same i
   fullscreen** modes. **Exclusive fullscreen is not supported** and has not been tested; choose *Windowed Fullscreen*.
 - Behaviour over the game (display modes, multiple monitors, different scaling settings, focus) has not yet been
   measured systematically. The test plan is in [`docs/overlay-test-plan.md`](docs/overlay-test-plan.md).
-- The overlay does not read anything from the game client: everything comes from the API, recipes, and items you check off yourself.
+- Hiding the DPS overlay or switching modes stops log capture. Auto-hide pauses in DPS mode.
 
 ## Trading Post costs (main window)
 

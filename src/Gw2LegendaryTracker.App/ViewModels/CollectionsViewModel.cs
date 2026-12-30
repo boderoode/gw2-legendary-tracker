@@ -16,7 +16,7 @@ public sealed record CollectionGroupRow(CollectionGroup Group)
 {
     public string Name => Group.Name;
 
-    public string Detail => string.Create(CultureInfo.CurrentCulture, $"{Group.Category} · {Group.Parts.Count} {(Group.Parts.Count == 1 ? "deel" : "delen")} · {Group.StepCount} stappen");
+    public string Detail => string.Create(CultureInfo.CurrentCulture, $"{Group.Category} · {Group.Parts.Count} {(Group.Parts.Count == 1 ? "part" : "parts")} · {Group.StepCount} steps");
 
     public override string ToString() => Name;
 }
@@ -32,8 +32,8 @@ public sealed record CollectionStepRow(CollectionStepView View, bool HasOwnMark)
 
     public string StateText => View.State switch
     {
-        StepState.Done => "Klaar",
-        StepState.Locked => "Vergrendeld",
+        StepState.Done => "Done",
+        StepState.Locked => "Locked",
         _ => "Open",
     };
 
@@ -54,14 +54,14 @@ public sealed record CollectionStepRow(CollectionStepView View, bool HasOwnMark)
 
     public bool HasWaypoint => View.Location.Waypoint is not null && View.State == StepState.Open;
 
-    public string? WaypointToolTip => Waypoint is null ? null : $"Kopieer waypoint {Waypoint}";
+    public string? WaypointToolTip => Waypoint is null ? null : $"Copy waypoint {Waypoint}";
 
-    public string WaypointButtonName => $"Kopieer waypoint van {Name}";
+    public string WaypointButtonName => $"Copy waypoint for {Name}";
 
     /// <summary>The wiki page of the step's item; the name is the item's English name, as the wiki titles its pages.</summary>
     public string WikiUrl => "https://wiki.guildwars2.com/wiki/" + Uri.EscapeDataString(Name.Replace(' ', '_'));
 
-    public string WikiButtonName => $"Open de wiki voor {Name}";
+    public string WikiButtonName => $"Open wiki for {Name}";
 
     public string AccessibleName => $"{Name}, {StateText}, {WhereText}";
 }
@@ -70,7 +70,7 @@ public sealed record CollectionPartRow(CollectionPartView View, IReadOnlyList<Co
 {
     public string Title => View.Definition.Name;
 
-    public string ProgressText => View.IsLocked ? "vergrendeld tot het vorige deel klaar is" : View.ProgressText;
+    public string ProgressText => View.IsLocked ? "Complete the previous part first" : View.ProgressText;
 }
 
 /// <summary>A stop of the route; a new map starts a new section.</summary>
@@ -198,10 +198,12 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<CollectionGroupRow> Groups
     {
         get => _groups;
-        private set => Set(ref _groups, value, nameof(Groups), nameof(HasNoGroups));
+        private set => Set(ref _groups, value, nameof(Groups), nameof(HasNoGroups), nameof(NoSearchResults));
     }
 
     public bool HasNoGroups => _allGroups.Count == 0;
+
+    public bool NoSearchResults => !HasNoGroups && Groups.Count == 0;
 
     public string Search
     {
@@ -252,7 +254,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     public string ProgressText => _view switch
     {
         null => string.Empty,
-        { KnowsProgress: false } view => string.Create(CultureInfo.CurrentCulture, $"Voortgang nog onbekend · {view.TotalCount} stappen"),
+        { KnowsProgress: false } view => string.Create(CultureInfo.CurrentCulture, $"Progress unknown · {view.TotalCount} steps"),
         var view => view.ProgressText,
     };
 
@@ -295,8 +297,8 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
     public bool ProgressUnknown => _view is { KnowsProgress: false };
 
     public string ProgressUnknownText => _progress.Status.State == CollectionSyncState.NoPermission
-        ? "Je API-key mag je voortgang niet lezen (recht \"progression\"). Alle stappen staan daarom als open; de route en de plekken werken wel."
-        : "Je voortgang is nog niet opgehaald. Synchroniseer, dan verdwijnen de stappen die je al hebt.";
+        ? "Add progression access to sync completed steps. Until then all steps appear open."
+        : "Sync your account to hide completed steps.";
 
     public IReadOnlyList<MarkerPackRow> Packs
     {
@@ -530,7 +532,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or DbException)
             {
-                Report(true, $"De stappen konden niet worden geladen: {ex.Message}");
+                Report(true, $"Could not load steps: {ex.Message}");
             }
         }
 
@@ -555,22 +557,22 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
             foreach (var part in selected.Group.Parts)
             {
                 var offset = done;
-                var progress = new Progress<int>(n => LocateText = string.Create(CultureInfo.CurrentCulture, $"Plekken opzoeken op de wiki… stap {offset + n} van {total}"));
+                var progress = new Progress<int>(n => LocateText = string.Create(CultureInfo.CurrentCulture, $"Looking up locations… {offset + n} of {total}"));
                 _steps[part.AchievementId] = await _catalog.LocateAsync(part.AchievementId, force, progress, cancel.Token);
                 done += part.Bits.Count;
                 Rebuild();
             }
 
-            Report(false, "Alle plekken zijn opgezocht en lokaal bewaard. Bij een stap staat hoe zeker de plek is.");
+            Report(false, "Locations saved locally. Check each step for accuracy.");
             _log.Info($"Collectie {selected.Name} opgezocht ({total} stappen)");
         }
         catch (OperationCanceledException)
         {
-            Report(false, "Opzoeken gestopt. Wat al gevonden is, blijft bewaard; ga later verder.");
+            Report(false, "Search stopped. You can resume later.");
         }
         catch (Exception ex) when (ex is Gw2ApiException or IOException or InvalidOperationException or DbException)
         {
-            Report(true, $"Opzoeken is niet afgemaakt: {ex.Message} Wat al gevonden is, blijft bewaard.");
+            Report(true, $"Search interrupted: {ex.Message} Existing results were saved.");
             _log.Warning($"Collectie opzoeken mislukt: {ex.Message}");
         }
         finally
@@ -621,7 +623,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
             var step = rows[leg.Stop.Key];
             var header = leg.Stop.MapId != map ? step.View.Location.MapName ?? "?" : null;
             map = leg.Stop.MapId;
-            route.Add(new RouteStopRow(route.Count + 1, step, leg.Teleport is { } t ? $"Teleporteer naar {t.Name}" : null, header));
+            route.Add(new RouteStopRow(route.Count + 1, step, leg.Teleport is { } t ? $"Travel to {t.Name}" : null, header));
         }
 
         Route = route;
@@ -673,7 +675,7 @@ public sealed class CollectionsViewModel : ObservableObject, IDisposable
         if (link.State != GameLinkState.Live)
         {
             ShowOverlayNotice("Start Guild Wars 2 en sta op de plek");
-            Report(true, "Markeren kan alleen terwijl Guild Wars 2 je positie doorgeeft: start het spel en ga op de plek staan.");
+            Report(true, "To mark a location, open GW2 and stand at the spot you want to save.");
             return;
         }
 

@@ -81,7 +81,7 @@ public class Gw2ApiClientTests
     {
         var handler = new StubHandler(request => StubHandler.Json(request.RequestUri!.PathAndQuery switch
         {
-            "/v2/account" => """{"name":"Test.1234"}""",
+            "/v2/account" => """{"name":"Test.1234","fractal_level":17}""",
             "/v2/account/bank" => """[null,{"id":100,"count":2},{"id":101,"count":0}]""",
             "/v2/account/materials" => """[{"id":19721,"category":5,"count":250}]""",
             "/v2/account/inventory" => """[{"id":200,"count":1},null]""",
@@ -94,6 +94,7 @@ public class Gw2ApiClientTests
         var snapshot = await CreateClient(handler).GetAccountSnapshotAsync(TestData.Key, at);
 
         Assert.Equal("Test.1234", snapshot.AccountName);
+        Assert.Equal(17, snapshot.PersonalFractalLevel);
         Assert.Equal(at, snapshot.CapturedUtc);
         Assert.Equal(
             [

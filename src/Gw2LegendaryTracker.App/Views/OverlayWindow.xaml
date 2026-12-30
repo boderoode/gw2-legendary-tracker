@@ -194,7 +194,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="10" Padding="9,2">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="10" Padding="4,3">
                             <TextBlock Text="{TemplateBinding Content}" FontSize="11" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -232,7 +232,55 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Border Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1"
+    <Grid>
+    <Border Visibility="{Binding IsMiniMeter, Converter={x:Static local:VisibilityConverter.Instance}}"
+            Background="#E516181E" CornerRadius="6" Padding="8,3,5,4" MouseLeftButtonDown="OnDragHandleMouseDown">
+        <StackPanel>
+            <DockPanel Height="22">
+                <Button DockPanel.Dock="Right" Content="&#xE70D;" Width="20" Height="20"
+                        Style="{StaticResource IconButton}" Command="{Binding ToggleMeterCommand}"
+                        AutomationProperties.Name="Show combat details" ToolTip="Show combat details"/>
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11" Foreground="#C0C7D2"
+                           Text="{Binding Dps.Duration}" Margin="4,0,5,0"
+                           Visibility="{Binding Dps.HasDamage, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Text="DPS" FontSize="11" FontWeight="SemiBold"
+                           Foreground="#8BE5CF" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding Dps.MiniValue}" FontSize="13" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <Grid Height="2" Margin="0,1,3,0" Background="#F8AF83"
+                  Visibility="{Binding Dps.HasDamage, Converter={x:Static local:VisibilityConverter.Instance}}">
+                <Rectangle Fill="#78DAD0" RenderTransformOrigin="0,0.5">
+                    <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Dps.Share}"/></Rectangle.RenderTransform>
+                </Rectangle>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Dps.Leaders}" Margin="0,3,3,0"
+                          Visibility="{Binding Dps.MiniGroup, Converter={x:Static local:VisibilityConverter.Instance}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="17" Margin="0,1,0,0">
+                            <Rectangle RenderTransformOrigin="0,0.5" RadiusX="2" RadiusY="2">
+                                <Rectangle.Style>
+                                    <Style TargetType="Rectangle">
+                                        <Setter Property="Fill" Value="#52586788"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Key}" Value="0"><Setter Property="Fill" Value="#6640AA94"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Rectangle.Style>
+                                <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Width}"/></Rectangle.RenderTransform>
+                            </Rectangle>
+                            <DockPanel Margin="4,0" VerticalAlignment="Center">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0"/>
+                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontSize="11"/>
+                            </DockPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+    <Border Visibility="{Binding IsMiniMeter, Converter={x:Static local:InverseVisibilityConverter.Instance}}" Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource EdgeBrush}" BorderThickness="1"
             CornerRadius="12" Padding="14,12,14,10">
         <Grid>
             <Grid.RowDefinitions>
@@ -289,28 +337,168 @@
                         <Binding Path="IsCollectionMode" Converter="{x:Static local:VisibilityConverter.Instance}" />
                     </TextBlock.Visibility>
                 </TextBlock>
+                <TextBlock Grid.Column="1" Text="Combat meter" FontSize="15" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Visibility="{Binding IsDpsMode, Converter={x:Static local:VisibilityConverter.Instance}}" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <Button Content="&#xE72C;" Style="{StaticResource IconButton}" Command="{Binding SyncNowCommand}"
+                            Visibility="{Binding IsDpsMode, Converter={x:Static local:InverseVisibilityConverter.Instance}}"
                             ToolTip="Nu bijwerken" AutomationProperties.Name="Nu bijwerken" />
+                    <Button Content="&#xE70E;" Command="{Binding ToggleMeterCommand}" Style="{StaticResource IconButton}"
+                            Visibility="{Binding IsDpsMode, Converter={x:Static local:VisibilityConverter.Instance}}"
+                            ToolTip="Compact meter" AutomationProperties.Name="Compact meter"/>
                     <Button Content="{Binding IsExpanded, Converter={x:Static local:ExpandGlyphConverter.Instance}}" Style="{StaticResource IconButton}"
-                            Command="{Binding ToggleExpandedCommand}" ToolTip="Meer of minder tonen" AutomationProperties.Name="Meer of minder tonen" />
+                            Visibility="{Binding IsDpsMode, Converter={x:Static local:InverseVisibilityConverter.Instance}}"
+                            Command="{Binding ToggleExpandedCommand}" ToolTip="Show or hide details" AutomationProperties.Name="Show or hide details" />
                     <Button Content="&#xE711;" Style="{StaticResource IconButton}" Command="{Binding HideOverlayCommand}"
-                            ToolTip="Overlay verbergen" AutomationProperties.Name="Overlay verbergen" />
+                            ToolTip="Hide overlay" AutomationProperties.Name="Hide overlay" />
                 </StackPanel>
             </Grid>
 
             <!-- What the overlay shows; remembered across restarts. -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+            <WrapPanel Grid.Row="1" Margin="0,6,0,0">
                 <RadioButton Content="Legendaries" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsLegendaryMode, Mode=TwoWay}"
                              AutomationProperties.Name="Overlay toont Legendaries" />
                 <RadioButton Content="Masteries" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsMasteryMode, Mode=TwoWay}"
                              AutomationProperties.Name="Overlay toont Masteries" />
-                <RadioButton Content="Collectie" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsCollectionMode, Mode=TwoWay}"
+                <RadioButton Content="Collections" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsCollectionMode, Mode=TwoWay}"
                              AutomationProperties.Name="Overlay toont de collectie" />
-            </StackPanel>
+                <RadioButton Content="DPS" GroupName="OverlayMode" Style="{StaticResource ModePill}" IsChecked="{Binding IsDpsMode, Mode=TwoWay}"
+                             AutomationProperties.Name="Personal DPS meter" />
+            </WrapPanel>
 
-            <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <DockPanel Grid.Row="2" Margin="0,8,0,0">
+              <Border DockPanel.Dock="Top" Visibility="{Binding IsDpsMode, Converter={x:Static local:VisibilityConverter.Instance}}">
+                <WrapPanel DataContext="{Binding Dps}" Margin="0,0,0,5" Button.Click="ScrollToFirstRow"
+                           Visibility="{Binding LiveDetails, Converter={x:Static local:VisibilityConverter.Instance}}">
+                    <Button Content="DPS" Command="{Binding ShowOverview}" FontSize="11" Padding="6,3" Margin="0,0,4,0"/>
+                    <Button Content="Skills" Command="{Binding ShowSkills}" FontSize="11" Padding="6,3" Margin="0,0,4,0"/>
+                    <Button Content="Group" Command="{Binding ShowGroup}" FontSize="11" Padding="6,3" Margin="0,0,4,0"/>
+                    <Button Content="Taken" Command="{Binding ShowTaken}" FontSize="11" Padding="6,3"/>
+                </WrapPanel>
+              </Border>
+              <ScrollViewer x:Name="OverlayScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <StackPanel>
+                    <Border Visibility="{Binding IsDpsMode, Converter={x:Static local:VisibilityConverter.Instance}}">
+                        <StackPanel DataContext="{Binding Dps}">
+                            <TextBlock Text="{Binding Status}" Foreground="#A2D8CA" FontWeight="SemiBold" FontSize="12" />
+                            <StackPanel Visibility="{Binding Overview, Converter={x:Static local:InverseVisibilityConverter.Instance}}" Margin="0,2,0,6">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Duration}" Foreground="#A2D8CA"/>
+                                    <TextBlock Text="{Binding PanelTitle}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding PanelNote}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                                <ItemsControl ItemsSource="{Binding Rows}" Button.Click="ScrollToFirstRow">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding Open}" Margin="0,0,0,3" AutomationProperties.Name="{Binding Label}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Cursor" Value="Hand"/>
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="Tile" Background="#0CFFFFFF" CornerRadius="4">
+                                                                        <ContentPresenter/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Tile" Property="Background" Value="#27FFFFFF"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Open}" Value="{x:Null}">
+                                                                <Setter Property="IsHitTestVisible" Value="False"/>
+                                                                <Setter Property="Focusable" Value="False"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <Grid>
+                                                    <Rectangle RadiusX="3" RadiusY="3" RenderTransformOrigin="0,0.5">
+                                                        <Rectangle.Style>
+                                                            <Style TargetType="Rectangle">
+                                                                <Setter Property="Fill" Value="#3851BEAE"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Indirect}" Value="True">
+                                                                        <Setter Property="Fill" Value="#55DE8355"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Rectangle.Style>
+                                                        <Rectangle.RenderTransform><ScaleTransform ScaleX="{Binding Width}"/></Rectangle.RenderTransform>
+                                                    </Rectangle>
+                                                    <StackPanel Margin="6,3">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" Foreground="#FFDB91" Margin="4,0,0,0"/>
+                                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding Info}" FontSize="11" Foreground="#CED8E6" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding Overview, Converter={x:Static local:VisibilityConverter.Instance}}">
+                            <DockPanel Margin="0,2,0,6">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Duration}" VerticalAlignment="Center" FontSize="16" Foreground="#CDD1E0"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Rate}" FontSize="30" FontWeight="SemiBold" />
+                                    <TextBlock Text="DPS" Style="{StaticResource Secondary}" Margin="6,0,0,6" VerticalAlignment="Bottom"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Style="{StaticResource Secondary}" Margin="0,0,0,6"
+                                       Visibility="{Binding ShowHint, Converter={x:Static local:VisibilityConverter.Instance}}" />
+                            <StackPanel Visibility="{Binding HasDamage, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                <Border Background="#F8AF83" Height="6" CornerRadius="3" Margin="0,2,0,8"
+                                        Visibility="{Binding HasDamage, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                    <Grid>
+                                        <Rectangle Fill="#78DAD0" RadiusX="3" RadiusY="3" RenderTransformOrigin="0,0.5">
+                                            <Rectangle.RenderTransform>
+                                                <ScaleTransform ScaleX="{Binding Share}"/>
+                                            </Rectangle.RenderTransform>
+                                        </Rectangle>
+                                    </Grid>
+                                </Border>
+                                <UniformGrid Columns="2" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="Strike damage" Foreground="#78DAD0" FontSize="12"/>
+                                        <TextBlock Text="{Binding Strike}" FontSize="15" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel HorizontalAlignment="Right">
+                                        <TextBlock Text="Condition damage" Foreground="#F8AF83" FontSize="12"/>
+                                        <TextBlock Text="{Binding Condition}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    </StackPanel>
+                                </UniformGrid>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Total damage" Style="{StaticResource Secondary}"/>
+                                    <TextBlock Text="{Binding Total}" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                                </DockPanel>
+                            </StackPanel>
+                            </StackPanel>
+                            <WrapPanel>
+                                <Button Content="{Binding SaveLabel}" Command="{Binding SaveFightCommand}" Padding="7,4" Margin="0,0,6,0" FontSize="12"
+                                        Visibility="{Binding CanSaveFight, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                                <Button Content="Select log" Command="{Binding SelectLogCommand}" Padding="12,4" Margin="0,0,8,0" FontSize="12" Foreground="#8BE5CF"
+                                        Visibility="{Binding CanSelect, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                                <Button Content="Reset" Command="{Binding ResetCommand}" Padding="12,4" Margin="0,0,8,0" FontSize="12"
+                                        Visibility="{Binding HasFeed, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                                <Button Content="Stop reading" Command="{Binding StopCommand}" Padding="12,4" FontSize="12"
+                                        Visibility="{Binding Capturing, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                                <Button Content="{Binding DemoLabel}" Command="{Binding ToggleDemoCommand}" Padding="12,4" FontSize="12"
+                                        Visibility="{Binding CanDemo, Converter={x:Static local:VisibilityConverter.Instance}}"/>
+                            </WrapPanel>
+                            <CheckBox Margin="0,6,0,0" Content="Auto-save fights this session" FontSize="12"
+                                      Visibility="{Binding LiveDetails, Converter={x:Static local:VisibilityConverter.Instance}}" IsChecked="{Binding AutoSave}"/>
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding DataContext.IsExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static local:VisibilityConverter.Instance}}">
+                                <TextBlock Text="{Binding Details}" Style="{StaticResource Secondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                     <StackPanel>
                         <StackPanel.Visibility>
                             <Binding Path="IsLegendaryMode" Converter="{x:Static local:VisibilityConverter.Instance}" />
@@ -858,12 +1046,15 @@
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
-            </ScrollViewer>
+              </ScrollViewer>
+            </DockPanel>
 
             <!-- 4. Status: small, in the corner. The full text is in the tooltip. A short confirmation (a copied waypoint) takes its place for a moment. -->
+            <TextBlock Grid.Row="3" Text="{Binding Dps.SourceLabel}" Style="{StaticResource Secondary}" Margin="0,6,0,0"
+                       Visibility="{Binding IsDpsMode, Converter={x:Static local:VisibilityConverter.Instance}}"/>
             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0" ToolTip="{Binding SyncText}">
                 <StackPanel.Visibility>
-                    <Binding Path="HasOverlayNotice" Converter="{x:Static local:InverseVisibilityConverter.Instance}" />
+                    <Binding Path="ShowSyncFooter" Converter="{x:Static local:VisibilityConverter.Instance}" />
                 </StackPanel.Visibility>
                 <Ellipse Style="{StaticResource SyncDot}" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding SyncShortText}" Style="{StaticResource Secondary}" FontSize="11" />
@@ -876,4 +1067,5 @@
             </TextBlock>
         </Grid>
     </Border>
+    </Grid>
 </Window>

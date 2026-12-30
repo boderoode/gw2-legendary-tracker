@@ -311,9 +311,9 @@ public sealed class CollectionPresenterTests
         Assert.Equal([StepState.Open, StepState.Open, StepState.Done], view.Parts[0].Steps.Select(s => s.State));
         Assert.True(view.Parts[1].IsLocked);
         Assert.Equal(StepState.Locked, view.Parts[1].Steps[0].State);
-        Assert.Equal("nog niet opgezocht", view.Parts[1].Steps[0].Location.Label);
+        Assert.Equal("location pending", view.Parts[1].Steps[0].Location.Label);
         Assert.Equal((1, 4), (view.DoneCount, view.TotalCount));
-        Assert.Equal("25% · 1/4 stappen", view.ProgressText);
+        Assert.Equal("25% · 1/4 steps", view.ProgressText);
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class CollectionPresenterTests
         var smeden = Build(null, own).Parts[0].Steps[2];
 
         Assert.Equal(LocationSource.OwnMark, smeden.Location.Source);
-        Assert.Equal("eigen markering", CollectionPresenter.SourceText(smeden.Location.Source));
+        Assert.Equal("personal marker", CollectionPresenter.SourceText(smeden.Location.Source));
         Assert.Equal("Testvallei · jouw markering", CollectionPresenter.WhereText(smeden.Location));
     }
 }

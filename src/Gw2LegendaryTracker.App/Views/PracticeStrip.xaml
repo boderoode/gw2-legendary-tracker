@@ -1,0 +1,21 @@
+<Window x:Class="Gw2LegendaryTracker.App.Views.PracticeStrip"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Tyria · Timed practice" Width="304" Height="46" WindowStyle="None" ResizeMode="NoResize"
+ WindowStartupLocation="CenterScreen" AllowsTransparency="True" Background="Transparent" ShowActivated="False" ShowInTaskbar="False" Topmost="True">
+ <Border Background="#ED17181D" CornerRadius="7" Padding="5">
+  <DockPanel>
+   <Button x:Name="CurrentButton" Click="Play" Width="62" Background="#87E3CF" Padding="4,2" AutomationProperties.Name="Toggle timed practice">
+    <Button.Template><ControlTemplate TargetType="Button"><Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="4,2"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+    <Viewbox StretchDirection="DownOnly"><TextBlock x:Name="KeyNow" Foreground="#112A28" FontWeight="Bold" FontSize="20"/></Viewbox>
+   </Button>
+   <Button DockPanel.Dock="Right" Content="×" FontSize="15" Width="21" Padding="0" Click="HideStrip" AutomationProperties.Name="Close practice overlay"/>
+   <Border DockPanel.Dock="Right" Width="48" Margin="0,0,5,0" Background="#37344E" CornerRadius="5">
+    <Viewbox StretchDirection="DownOnly" Margin="4"><TextBlock x:Name="KeyAfter" FontSize="15" Foreground="#E1DAFF"/></Viewbox>
+   </Border>
+   <StackPanel Margin="8,0" VerticalAlignment="Center" Background="Transparent" MouseLeftButtonDown="Drag">
+    <TextBlock x:Name="State" FontSize="10" Foreground="#9CE3D7" TextTrimming="CharacterEllipsis"/>
+    <TextBlock x:Name="Skill" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
+   </StackPanel>
+  </DockPanel>
+ </Border>
+</Window>

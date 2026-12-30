@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
 using Microsoft.Win32;
@@ -13,9 +14,15 @@ namespace Gw2LegendaryTracker.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    internal MainWindow(Services.CombatMonitor monitor)
     {
         InitializeComponent();
+        _combatMonitor = monitor;
+        Dashboard.ImportRequested += (_, _) =>
+        {
+            ViewModel.OpenTrackerCommand.Execute(MainTabs.Masteries);
+            OnImportPlanFileClick(this, new RoutedEventArgs());
+        };
         DataContextChanged += (_, e) =>
         {
             if (e.NewValue is AppViewModel viewModel)
@@ -28,6 +35,67 @@ public partial class MainWindow : Window
     }
 
     private AppViewModel ViewModel => (AppViewModel)DataContext;
+
+    private CombatArchiveWindow? _archive;
+    private PracticeWindow? _practice;
+    internal Func<string, CancellationToken, Task<Core.Combat.EquippedBuild?>>? ReadEquipped { get; init; }
+    internal Func<string, CancellationToken, Task<Core.Combat.WeaponLoadout?>>? ReadWeapons { get; init; }
+
+    internal PracticeWindow OpenPractice()
+    {
+        if (_practice == null)
+        {
+            _practice = new PracticeWindow { Owner = this, ReadEquipped = ReadEquipped, ReadWeapons = ReadWeapons, Dps = ViewModel.Dps };
+            _practice.Closed += (_, _) => _practice = null;
+            _practice.Show();
+        }
+        if (_practice.WindowState == WindowState.Minimized) _practice.WindowState = WindowState.Normal;
+        _practice.Activate();
+        return _practice;
+    }
+    private readonly Services.CombatMonitor _combatMonitor;
+
+    private void OpenArchive(object sender, RoutedEventArgs e)
+    {
+        if (_archive is null)
+        {
+            var meter = ViewModel.Dps;
+            _archive = new CombatArchiveWindow(_combatMonitor) { Owner = this, ReadLive = () => meter.Snapshot };
+            _archive.Closed += (_, _) => _archive = null;
+            _archive.Show();
+        }
+
+        if (_archive.WindowState == WindowState.Minimized) _archive.WindowState = WindowState.Normal;
+        _archive.Activate();
+    }
+
+    // Wide windows scroll the two panes independently. Narrow windows share a single vertical scroll.
+    private void OnWorkspaceSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var viewport = (ScrollViewer)sender;
+        var grid = (Grid)viewport.Content;
+        var stacked = e.NewSize.Width < 875;
+        viewport.VerticalScrollBarVisibility = stacked ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        grid.ColumnDefinitions[0].Width = stacked ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(Math.Clamp(e.NewSize.Width * 0.37, 350, 425));
+        grid.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        Grid.SetColumn(grid.Children[1], stacked ? 0 : 1);
+        Grid.SetRow(grid.Children[1], stacked ? 1 : 0);
+        foreach (ScrollViewer pane in grid.Children)
+        {
+            pane.MaxHeight = stacked ? double.PositiveInfinity : Math.Max(0, e.NewSize.Height - grid.Margin.Top);
+            pane.VerticalScrollBarVisibility = stacked ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        }
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 900;
+        System.Windows.Controls.Grid.SetRow(HeaderActions, narrow ? 1 : 0);
+        HeaderActions.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        HeaderActions.Margin = new Thickness(0, narrow ? 8 : 0, 0, 0);
+        StatusLabel.MaxWidth = Math.Clamp(e.NewSize.Width - 222, 90, 230);
+    }
 
     // PasswordBox cannot be data-bound on purpose: the key is read once, passed on, and the box is cleared.
     private async void OnConnectClick(object sender, RoutedEventArgs e) => await ConnectAsync();
@@ -164,8 +232,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Masteryplan importeren",
-            Filter = "Masteryplan (*.json;*.txt;*.md)|*.json;*.txt;*.md|Alle bestanden (*.*)|*.*",
+            Title = "Import mastery plan",
+            Filter = "Mastery plan (*.json;*.txt;*.md)|*.json;*.txt;*.md|All files (*.*)|*.*",
             CheckFileExists = true,
         };
 
@@ -177,7 +245,7 @@ public partial class MainWindow : Window
         var read = await UserDataFiles.ReadAsync(dialog.FileName);
         if (read.Text is null)
         {
-            ViewModel.Masteries.Report(true, read.Error ?? "Het bestand kon niet worden gelezen.");
+            ViewModel.Masteries.Report(true, read.Error ?? "Could not read the file.");
             return;
         }
 
@@ -223,7 +291,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Marker pack importeren",
-            Filter = "Marker pack (*.taco;*.zip)|*.taco;*.zip|Alle bestanden (*.*)|*.*",
+            Filter = "Marker pack (*.taco;*.zip)|*.taco;*.zip|All files (*.*)|*.*",
             CheckFileExists = true,
         };
 
@@ -261,7 +329,7 @@ public partial class MainWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Masteryplan exporteren",
-            Filter = "Masteryplan (*.json)|*.json",
+            Filter = "Mastery plan (*.json)|*.json",
             FileName = $"gw2-mastery-plan-{DateTime.Now:yyyyMMdd}.json",
             AddExtension = true,
             DefaultExt = ".json",

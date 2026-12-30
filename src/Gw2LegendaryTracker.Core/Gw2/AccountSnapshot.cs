@@ -18,4 +18,8 @@ public sealed record AccountSnapshot(
     string AccountName,
     DateTimeOffset CapturedUtc,
     IReadOnlyList<InventoryEntry> Items,
-    IReadOnlyList<WalletEntry> Wallet);
+    IReadOnlyList<WalletEntry> Wallet)
+{
+    /// <summary>Optional live account metadata. Not the instance scale and not stored in the inventory cache.</summary>
+    public int? PersonalFractalLevel { get; init; }
+}

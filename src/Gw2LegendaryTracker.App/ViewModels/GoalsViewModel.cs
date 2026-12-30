@@ -202,10 +202,12 @@ public sealed class GoalsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<GoalRow> Rows
     {
         get => _rows;
-        private set => Set(ref _rows, value, nameof(Rows), nameof(HasGoals), nameof(HasNoGoals));
+        private set => Set(ref _rows, value, nameof(Rows), nameof(HasGoals), nameof(HasNoGoals), nameof(CanCompare));
     }
 
     public bool HasGoals => _rows.Count > 0;
+    public bool CanCompare => _rows.Count >= 2;
+    public string Comparison { get; private set; } = "";
 
     public bool HasNoGoals => _rows.Count == 0;
 
@@ -585,6 +587,11 @@ public sealed class GoalsViewModel : ObservableObject, IDisposable
 
         var selected = plans.FirstOrDefault(p => p.Goal.ItemId == _selectedGoalId) ?? (plans.Count > 0 ? plans[0] : null);
         var ids = plans.Select(p => p.Goal.ItemId).ToHashSet();
+        foreach (var plan in plans.Take(2))
+        {
+            if (plan.Plan?.Next.Craft is { } craft) ids.Add(craft.Recipe.OutputItemId);
+            if (plan.Plan?.Next.Material is { Kind: MaterialKind.Item } item) ids.Add(item.Id);
+        }
         if (selected is not null)
         {
             ids.UnionWith(GoalPresenter.ReferencedItemIds(selected));
@@ -594,6 +601,8 @@ public sealed class GoalsViewModel : ObservableObject, IDisposable
         var tree = selected?.Plan is { } selectedPlan ? PlanTree.Build(selectedPlan) : [];
         ids.UnionWith(Flatten(tree).Where(n => n.Key.Kind == MaterialKind.Item).Select(n => n.Key.Id));
         var currencyIds = overview.Currencies.Select(c => c.CurrencyId)
+            .Concat(plans.Take(2).Select(g => g.Plan?.Next.Material)
+                .Where(m => m is { Kind: MaterialKind.Currency }).Select(m => m!.Value.Id))
             .Concat(Flatten(tree).Where(n => n.Key.Kind == MaterialKind.Currency).Select(n => n.Key.Id))
             .ToHashSet();
 
@@ -620,6 +629,23 @@ public sealed class GoalsViewModel : ObservableObject, IDisposable
         string CurrencyName(int id) => currencyNames.TryGetValue(id, out var currency) ? currency : $"currency #{id.ToString(CultureInfo.InvariantCulture)}";
         string KeyName(MaterialKey key) => key.Kind == MaterialKind.Item ? Name(key.Id) : CurrencyName(key.Id);
         string? KeyIcon(MaterialKey key) => key.Kind == MaterialKind.Item ? Icon(key.Id) : null;
+
+        string DescribeGoal(GoalPlan project)
+        {
+            var title = Name(project.Goal.ItemId);
+            if (project.Plan is not { } plan) return title + "   ·   Plan unavailable";
+            if (plan.Next.Kind == NextStepKind.Done) return title + "   ·   Covered by current inventory";
+            if (!project.HasRecipeData) return title + "   ·   Missing recipe data";
+            var action = plan.Next switch
+            {
+                { Craft: { } craft } => $"{(craft.Recipe.Kind == RecipeKind.Vendor ? "Buy" : "Craft")} {craft.Times:N0} × {Name(craft.Recipe.OutputItemId)}",
+                { Material: { } material } => $"Gather {plan.Next.Amount:N0} × {KeyName(material)}",
+                _ => "Review the recipe"
+            };
+            return $"{title}   ·   {plan.Progress:P0} of components ready\n{action}";
+        }
+        Comparison = string.Join("\n\n", plans.Take(2).Select(DescribeGoal));
+        RaisePropertyChanged(nameof(Comparison));
 
         Rows = [.. plans.Select(p => new GoalRow(
             p.Goal.ItemId,

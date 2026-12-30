@@ -2,14 +2,14 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Palette: calm dark surfaces with a gold accent that nods to Legendary items. -->
-    <Color x:Key="BackgroundColor">#0F1720</Color>
-    <Color x:Key="SurfaceColor">#17212C</Color>
-    <Color x:Key="BorderColor">#2A3846</Color>
-    <Color x:Key="AccentColor">#E0A526</Color>
+    <Color x:Key="BackgroundColor">#17181D</Color>
+    <Color x:Key="SurfaceColor">#23252D</Color>
+    <Color x:Key="BorderColor">#373944</Color>
+    <Color x:Key="AccentColor">#B6AFFF</Color>
     <Color x:Key="SuccessColor">#3FB27F</Color>
     <Color x:Key="WarningColor">#E0A526</Color>
     <Color x:Key="DangerColor">#E5605A</Color>
-    <Color x:Key="MutedColor">#8EA0B2</Color>
+    <Color x:Key="MutedColor">#B7BAC9</Color>
 
     <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
@@ -29,7 +29,7 @@
 
     <Style x:Key="MutedText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="13" />
     </Style>
 
     <Style x:Key="HeadingText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -38,9 +38,9 @@
     </Style>
 
     <!-- Input fields: a rounded, dark inset with a soft border that turns gold while you type. -->
-    <SolidColorBrush x:Key="FieldHoverBorderBrush" Color="#3E5064" />
+    <SolidColorBrush x:Key="FieldHoverBorderBrush" Color="#606477" />
     <SolidColorBrush x:Key="SelectionGoldBrush" Color="#66E0A526" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#26E0A526" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#38A299FF" />
 
     <ControlTemplate x:Key="ModernTextBoxTemplate" TargetType="TextBox">
         <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -168,7 +168,7 @@
     <!-- Buttons: flat and rounded. The label is an own text block, because the app-wide TextBlock style would otherwise decide its colour. -->
     <SolidColorBrush x:Key="ButtonHoverBrush" Color="#212D3B" />
     <SolidColorBrush x:Key="ButtonPressedBrush" Color="#121B25" />
-    <SolidColorBrush x:Key="ButtonHoverBorderBrush" Color="#3E5064" />
+    <SolidColorBrush x:Key="ButtonHoverBorderBrush" Color="#606477" />
     <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#EDB63A" />
     <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#C8921A" />
 
@@ -333,6 +333,7 @@
                                           VerticalAlignment="Center" HorizontalAlignment="Left"
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" />
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
@@ -541,8 +542,8 @@
     <Style TargetType="ProgressBar" BasedOn="{StaticResource SoftBar}" />
 
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Padding" Value="6,1" />
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Padding" Value="9,5" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="Margin" Value="4,0,0,0" />
     </Style>
 
@@ -652,6 +653,63 @@
                         <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                             <TabPanel x:Name="HeaderPanel" IsItemsHost="True" MaxWidth="640" Margin="24,0" HorizontalAlignment="Stretch"
                                       KeyboardNavigation.TabIndex="1" Panel.ZIndex="1" />
+                        </Border>
+                        <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                          KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TrackerTabs" TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                            <DockPanel Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="Fashion Studio" Command="{Binding OpenFashionStudioCommand}" VerticalAlignment="Center"/>
+                                <WrapPanel x:Name="HeaderPanel" IsItemsHost="True" KeyboardNavigation.TabIndex="1" />
+                            </DockPanel>
+                        </Border>
+                        <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                          KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SectionTabs" TargetType="TabControl">
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <Setter Property="FontSize" Value="13" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                            <WrapPanel x:Name="HeaderPanel" IsItemsHost="True" KeyboardNavigation.TabIndex="1"/>
                         </Border>
                         <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
                                           KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" />
