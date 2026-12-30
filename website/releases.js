@@ -4,6 +4,9 @@ const repo = "boderoode/gw2-legendary-tracker";
 const home = "https://github.com/" + repo + "/releases";
 const api = "https://api.github.com/repos/" + repo + "/releases";
 const descriptions = {
+  "v1.5.0": "Routes voor Return to en 3D-paden",
+  "v1.4.0": "Combat Helper en encountergidsen",
+  "v1.3.0": "Collecties en routekompas",
   "v1.2.0": "Masteries in de overlay",
   "v1.1.0": "Masteryplan en Fashion Studio",
   "v1.0.0": "Legendarische uitrusting en compacte overlay"
@@ -56,7 +59,7 @@ async function showLatest() {
   const note = document.createElement("small");
   note.textContent = "Installatiebestand · " + (installer.size / 1000000).toFixed(1).replace(".", ",") + " MB · Windows x64";
   document.getElementById("download").replaceChildren(...links, note);
-  if (release.tag_name !== "v1.2.0") document.getElementById("preview").hidden = true;
+  document.getElementById("preview").hidden = !/^v1\.[0-3]\./.test(release.tag_name);
 }
 
 async function showHistory() {
