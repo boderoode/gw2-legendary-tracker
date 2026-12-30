@@ -369,7 +369,7 @@ description.
 
 ## Status and known limitations
 
-Version 1.2.0. All ten design phases have been implemented, plus the Masteries tab (also in the overlay) and a first
+Version 1.3.0. All ten design phases have been implemented, plus the Masteries tab (also in the overlay) and a first
 Fashion Studio. The owner uses the app and overlay on Windows; the systematic overlay test plan and the installer on a
 clean computer have not yet been completed.
 
