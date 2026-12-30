@@ -13,6 +13,7 @@ public sealed record OwnMark(int AchievementId, int Bit, int MapId, double XMete
 public sealed record PackMarker(string Pack, int AchievementId, int Bit, int MapId, double XMeters, double Height, double ZMeters)
 {
     public string Key => StepKeys.Of(AchievementId, Bit);
+    public IReadOnlyList<System.Numerics.Vector3>? Trail { get; init; }
 }
 
 /// <summary>Picks the best location of a step: an own mark, then a marker pack, then what the wiki gives.</summary>

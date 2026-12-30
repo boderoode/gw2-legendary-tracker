@@ -286,6 +286,20 @@ public partial class MainWindow : Window
         ViewModel.SetMarkHotkey(new HotkeyGesture(modifiers, KeyInterop.VirtualKeyFromKey(key)));
     }
 
+    private void OnStartRouteHere(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: RouteStopRow row }) return;
+        ViewModel.Collections.StartAt(row);
+        WorldPathToggle.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+        OnShowWorldPath(sender, e);
+    }
+
+    private void OnShowWorldPath(object sender, RoutedEventArgs e)
+    {
+        ViewModel.IsCollectionMode = true;
+        if (!ViewModel.IsOverlayVisible) ViewModel.ToggleOverlayCommand.Execute(null);
+    }
+
     private async void OnImportPackClick(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog

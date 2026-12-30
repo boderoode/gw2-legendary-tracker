@@ -5,8 +5,11 @@ namespace Gw2LegendaryTracker.Core.Collections;
 /// <summary>The parts of one precursor journey, e.g. "Astralaria" with parts I to IV, in order.</summary>
 public sealed record CollectionGroup(string Name, string Category, IReadOnlyList<CollectionDefinition> Parts)
 {
+    public bool Independent { get; init; }
+    public int? RequiredCount { get; init; }
+
     public bool Equals(CollectionGroup? other) =>
-        other is not null && Name == other.Name && Category == other.Category && Parts.SequenceEqual(other.Parts);
+        other is not null && Independent == other.Independent && RequiredCount == other.RequiredCount && Name == other.Name && Category == other.Category && Parts.SequenceEqual(other.Parts);
 
     public override int GetHashCode() => HashCode.Combine(Name, Category, Parts.Count);
 

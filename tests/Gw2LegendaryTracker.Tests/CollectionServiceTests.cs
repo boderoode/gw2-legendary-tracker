@@ -222,7 +222,10 @@ public sealed class CollectionProgressServiceTests
 
         Assert.Equal(CollectionSyncState.Succeeded, service.Status.State);
         Assert.Equal([1], service.Progress!.Of(2571)!.Bits);
-        Assert.Equal([2571], Assert.Single(api.AchievementBitRequests));
+        var requested = Assert.Single(api.AchievementBitRequests);
+        Assert.Contains(2571, requested);
+        Assert.Contains(5786, requested);
+        Assert.Equal(243, requested.Distinct().Count());
         Assert.Equal([1], (await new SqliteCollectionStore(temp.Database).LoadProgressAsync())!.Of(2571)!.Bits);
     }
 

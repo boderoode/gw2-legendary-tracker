@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.MemoryMappedFiles;
+using System.Numerics;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
@@ -32,6 +33,24 @@ public static class MumbleLinkLayout
     public const int ContextPlayerY = Context + 64;
     public const int ContextProcessId = Context + 80;
     public const int ContextMountIndex = Context + 84;
+
+    private static Vector3 VectorAt(ReadOnlySpan<byte> data) => new(
+        BinaryPrimitives.ReadSingleLittleEndian(data), BinaryPrimitives.ReadSingleLittleEndian(data[4..]),
+        BinaryPrimitives.ReadSingleLittleEndian(data[8..]));
+
+    public static WorldCamera? ReadCamera(ReadOnlySpan<byte> memory)
+    {
+        if (memory.Length < Size || (BinaryPrimitives.ReadUInt32LittleEndian(memory[ContextUiState..]) & 1) != 0) return null;
+        try
+        {
+            using var json = JsonDocument.Parse(Encoding.Unicode.GetString(memory.Slice(Identity, IdentityBytes)).Split('\0')[0]);
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("fov", out var field)
+                || field.ValueKind != JsonValueKind.Number || !field.TryGetSingle(out var fov) || !(fov is > 0 and < MathF.PI)) return null;
+            return new WorldCamera(VectorAt(memory[556..]), VectorAt(memory[CameraFront..]), VectorAt(memory[580..]),
+                fov, BinaryPrimitives.ReadUInt32LittleEndian(memory[ContextProcessId..]));
+        }
+        catch (JsonException) { return null; }
+    }
 
     public static GameProfession? ReadProfession(ReadOnlySpan<byte> memory)
     {
@@ -127,6 +146,8 @@ public sealed class MumbleLinkReader : IGameLink, IDisposable
     public bool? ReadCombatFlag() => Read().State == GameLinkState.Live
         ? (BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan(MumbleLinkLayout.ContextUiState)) & 64) != 0
         : null;
+
+    public WorldCamera? CurrentCamera() => MumbleLinkLayout.ReadCamera(_buffer);
 
     public GameLink Read()
     {

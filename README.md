@@ -326,6 +326,10 @@ dotnet test
 dotnet run --project src/Gw2LegendaryTracker.App
 ```
 
+On Windows, run `.\app.cmd start --newest` from the repository root to build and launch
+the current local source in Release mode, including uncommitted changes. This leaves
+your Git checkout unchanged. The terminal stays attached until you close the app.
+
 In **VS Code**, tasks (build, test, publish) and a launch configuration are ready in `.vscode`; install the
 recommended extensions (C# Dev Kit). Formatting and analyzers are strict: warnings are errors
 (`Directory.Build.props`, `.editorconfig`).

@@ -149,7 +149,32 @@ public sealed class CollectionPersistenceTests
     }
 
     [Fact]
-    public async Task A_version_10_database_is_migrated_to_11_without_losing_user_data()
+    public async Task Trail_points_survive_pack_import_and_reload()
+    {
+        using var temp = await Migrated();
+        var store = new SqliteMarkStore(temp.Database);
+        using var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, true))
+        {
+            using (var xml = new StreamWriter(zip.CreateEntry("markers.xml").Open()))
+            {
+                xml.Write("""<OverlayData><Trail achievementId="5786" trailData="route.trl"/></OverlayData>""");
+            }
+            using var writer = new BinaryWriter(zip.CreateEntry("Route.trl").Open());
+            writer.Write(0);
+            writer.Write(1165);
+            foreach (var value in new float[] { 1, 2, 3, 5, 6, 7 }) writer.Write(value);
+        }
+        stream.Position = 0;
+        var pack = Infrastructure.Markers.TacoPackReader.Read(stream, "paths");
+        await store.ReplacePackAsync(pack.Pack, pack.Markers);
+        var marker = Assert.Single(await store.LoadPackMarkersAsync());
+        Assert.Equal("5786:0", marker.Key);
+        Assert.Equal(new System.Numerics.Vector3(5, 6, 7), marker.Trail![1]);
+    }
+
+    [Fact]
+    public async Task A_version_10_database_is_migrated_to_12_without_losing_user_data()
     {
         using var temp = new TempDatabase();
         await using (var connection = await temp.Database.OpenAsync())
@@ -166,7 +191,7 @@ public sealed class CollectionPersistenceTests
         Assert.Equal("behouden", Assert.Single(await new SqliteGoalStore(temp.Database).LoadAsync()).Note);
         Assert.Empty(await new SqliteMarkStore(temp.Database).LoadOwnMarksAsync());
         Assert.Null(await new SqliteCollectionStore(temp.Database).LoadWorldAsync());
-        Assert.Equal(11, Migrations.All.Count);
+        Assert.Equal(12, Migrations.All.Count);
     }
 }
 

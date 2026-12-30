@@ -364,5 +364,6 @@ internal static class Migrations
         );
         CREATE INDEX ix_pack_marker_step ON pack_marker (achievement_id, bit);
         """,
+        "ALTER TABLE pack_marker ADD COLUMN trail BLOB;",
     ];
 }

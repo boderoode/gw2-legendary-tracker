@@ -19,6 +19,10 @@ public partial class OverlayWindow : Window
 
     private AppViewModel ViewModel => (AppViewModel)DataContext;
 
+    private void OnPreviousStop(object sender, RoutedEventArgs e) => ViewModel.Collections.MoveGuide(-1);
+
+    private void OnNextStop(object sender, RoutedEventArgs e) => ViewModel.Collections.MoveGuide(1);
+
     private void ScrollToFirstRow(object sender, RoutedEventArgs e) => OverlayScroll.ScrollToTop();
 
     protected override void OnSourceInitialized(EventArgs e)

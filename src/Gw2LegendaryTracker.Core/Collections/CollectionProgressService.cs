@@ -102,6 +102,7 @@ public sealed class CollectionProgressService : IDisposable
         AccountCollectionProgress progress;
         try
         {
+            ids.AddRange(ReturnJourney.Groups.SelectMany(g => g.Parts).Select(p => p.AchievementId));
             var bits = await _api.GetAccountAchievementBitsAsync(apiKey, ids, cancellationToken).ConfigureAwait(false);
             progress = new AccountCollectionProgress(_time.GetUtcNow(), bits);
         }

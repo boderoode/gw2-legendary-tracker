@@ -44,6 +44,13 @@ internal sealed partial record GameLogRegion(nint Window, int ProcessId, Int32Re
 
     public bool Foreground => GetForegroundWindow() == Window;
 
+    internal static Int32Rect? ForegroundBounds(uint processId)
+    {
+        var handle = GetForegroundWindow();
+        return processId != 0 && GetWindowThreadProcessId(handle, out var pid) != 0 && pid == processId
+            ? Bounds(handle) : null;
+    }
+
     public bool CanRead()
     {
         if (GetForegroundWindow() != Window || GetWindowThreadProcessId(Window, out var pid) == 0 || pid != ProcessId ||
